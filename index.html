@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kotak Ledger" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Kotak Ledger — Personal Finance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var pref = 'system';
+          var rawSettings = localStorage.getItem('kotak-ledger-settings');
+          var settings = rawSettings ? JSON.parse(rawSettings) : null;
+          var savedTheme = localStorage.getItem('kotak-ledger-theme');
+
+          if (
+            settings &&
+            (settings.themePreference === 'system' ||
+              settings.themePreference === 'light' ||
+              settings.themePreference === 'dark')
+          ) {
+            pref = settings.themePreference;
+          } else if (savedTheme === 'dark' || savedTheme === 'light') {
+            pref = savedTheme;
+          } else if (
+            settings &&
+            (settings.theme === 'dark' || settings.theme === 'light')
+          ) {
+            pref = settings.theme;
+          }
+
+          var isDark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased dark:bg-[#0F172A] dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
