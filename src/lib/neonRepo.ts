@@ -1,6 +1,7 @@
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_EXCLUDED_CATEGORIES,
+  DEFAULT_INVESTMENTS,
   DEFAULT_RULES,
   DEFAULT_SETTINGS,
   UNCATEGORIZED_CATEGORY,
@@ -11,6 +12,7 @@ import type {
   CategoryRule,
   CsvColumnMappingPreset,
   ImportLogEntry,
+  InvestmentHolding,
   PaymentMode,
   PendingImportState,
   ThemePreference,
@@ -80,6 +82,11 @@ interface DbImportHistoryRow {
   uncategorized_count: number;
 }
 
+interface DbExtraPayload {
+  investments?: InvestmentHolding[];
+  hiddenCategoryIds?: string[];
+}
+
 interface DbSettingsRow {
   user_id: string;
   theme_preference: ThemePreference;
@@ -87,7 +94,7 @@ interface DbSettingsRow {
   excluded_categories: string[];
   last_backup_at: string | null;
   dismissed_match_pairs: string[];
-  csv_presets: CsvColumnMappingPreset[];
+  csv_presets: CsvColumnMappingPreset[] | DbExtraPayload;
   local_migrated_at: string | null;
   updated_at: string;
 }
@@ -105,6 +112,7 @@ export interface RemoteUserData {
   importHistory: ImportLogEntry[];
   settings: AppSettings;
   csvPresets: CsvColumnMappingPreset[];
+  investments: InvestmentHolding[];
   pendingImport: PendingImportState | null;
   localMigratedAt: string | null;
   isFirstTimeUser: boolean;
@@ -205,6 +213,15 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
   const settingsRow = (setRes.data ?? null) as DbSettingsRow | null;
   const pendingRow = (pendRes.data ?? null) as DbPendingImportRow | null;
 
+  const rawExtra =
+    settingsRow?.csv_presets && !Array.isArray(settingsRow.csv_presets)
+      ? (settingsRow.csv_presets as DbExtraPayload)
+      : null;
+
+  const hiddenSet = new Set(
+    Array.isArray(rawExtra?.hiddenCategoryIds) ? rawExtra.hiddenCategoryIds : []
+  );
+
   const categories: CategoryDef[] =
     rawCats.length > 0
       ? rawCats.map((c) => ({
@@ -212,8 +229,13 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
           name: c.name,
           color: c.color,
           isSystem: c.is_system || c.name === UNCATEGORIZED_CATEGORY,
+          hidden: hiddenSet.has(c.id),
         }))
       : DEFAULT_CATEGORIES;
+
+  const investments: InvestmentHolding[] = Array.isArray(rawExtra?.investments)
+    ? rawExtra.investments
+    : DEFAULT_INVESTMENTS;
 
   const rules: CategoryRule[] =
     rawRules.length > 0
@@ -262,6 +284,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
     importHistory,
     settings,
     csvPresets,
+    investments,
     pendingImport: pendingRow?.state ?? null,
     localMigratedAt: settingsRow?.local_migrated_at ?? null,
     isFirstTimeUser,
@@ -359,7 +382,7 @@ export async function upsertRemoteImportHistory(
 export async function saveRemoteSettings(
   userId: string,
   settings: AppSettings,
-  csvPresets: CsvColumnMappingPreset[],
+  csvPresetsOrExtra: CsvColumnMappingPreset[] | DbExtraPayload,
   localMigratedAt?: string | null
 ): Promise<void> {
   const client = getNeonClient();
@@ -370,7 +393,7 @@ export async function saveRemoteSettings(
     excluded_categories: settings.excludedCategories,
     last_backup_at: settings.lastBackupAt ?? null,
     dismissed_match_pairs: settings.dismissedMatchPairs ?? [],
-    csv_presets: csvPresets,
+    csv_presets: csvPresetsOrExtra,
     local_migrated_at: localMigratedAt ?? null,
     updated_at: new Date().toISOString(),
   };

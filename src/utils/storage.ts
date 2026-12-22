@@ -1,5 +1,6 @@
 import {
   DEFAULT_CATEGORIES,
+  DEFAULT_INVESTMENTS,
   DEFAULT_RULES,
   DEFAULT_SETTINGS,
   TRANSFER_STARTER_KEYWORDS,
@@ -12,11 +13,28 @@ import type {
   CategoryRule,
   CsvColumnMappingPreset,
   ImportLogEntry,
+  InvestmentHolding,
   PendingImportState,
   ThemePreference,
   Transaction,
 } from '../types';
-import { buildDeterministicKotakIdV2 } from './kotakParser';
+function buildDeterministicKotakIdV2(
+  refNo: string,
+  txDate: string,
+  amount: number,
+  type: string,
+  balance?: number,
+  balanceType?: string,
+  occurrence = 1
+): string {
+  const normRef = (refNo || '').trim().toUpperCase();
+  const normDate = (txDate || '').trim();
+  const normAmt = Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
+  const normBal =
+    balance !== undefined && Number.isFinite(balance) ? balance.toFixed(2) : 'NOBL';
+  const normBalType = (balanceType || '').trim().toUpperCase();
+  return `kotak2|${normRef}|${normDate}|${normAmt}|${type}|${normBal}${normBalType}|#${occurrence}`;
+}
 
 const KEYS = {
   TRANSACTIONS: 'kotak-ledger-transactions',
@@ -521,6 +539,15 @@ export function exportCleanedCSV(transactions: Transaction[]): void {
     `kotak-ledger-transactions-${dateStamp}.csv`,
     'text/csv;charset=utf-8;'
   );
+}
+
+export function loadInvestments(): InvestmentHolding[] {
+  const raw = safeRead<InvestmentHolding[] | null>('kotak-ledger-investments-v1', null);
+  return Array.isArray(raw) ? raw : DEFAULT_INVESTMENTS;
+}
+
+export function saveInvestments(investments: InvestmentHolding[]): void {
+  safeWrite('kotak-ledger-investments-v1', investments);
 }
 
 export function clearAllStoredData(): void {

@@ -6,8 +6,8 @@ export type PaymentMode = 'Cash' | 'Other Bank' | 'UPI' | 'Card';
 
 export interface Transaction {
   id: string;
-  date: string; // ISO YYYY-MM-DD (Value Date for CSV)
-  transactionDate?: string; // Raw Transaction Date string from CSV
+  date: string; // ISO YYYY-MM-DD
+  transactionDate?: string;
   monthKey: string; // YYYY-MM
   slNo?: number;
   description: string;
@@ -22,9 +22,9 @@ export interface Transaction {
   paymentMode?: PaymentMode;
   notes?: string;
   tags?: string[];
-  manualCategory?: boolean; // True if user explicitly overrode category on this row
-  legacyId?: string; // Pre-v2 deterministic Kotak ID preserved during migration
-  matchedRuleKeyword?: string; // Optional audit trail of the rule keyword that matched
+  manualCategory?: boolean;
+  legacyId?: string;
+  matchedRuleKeyword?: string;
   createdAt: string;
 }
 
@@ -39,7 +39,8 @@ export interface CategoryDef {
   id: string;
   name: string;
   color: string;
-  isSystem?: boolean; // Protect 'Other / Uncategorized' from deletion
+  isSystem?: boolean;
+  hidden?: boolean;
 }
 
 export interface ImportLogEntry {
@@ -59,8 +60,8 @@ export interface AppSettings {
   themePreference?: ThemePreference;
   truePersonalSpending: boolean;
   excludedCategories: string[];
-  lastBackupAt?: string; // ISO timestamp
-  dismissedMatchPairs?: string[]; // Array of "${manualId}::${importedId}" keys
+  lastBackupAt?: string;
+  dismissedMatchPairs?: string[];
 }
 
 export interface PendingImportItem {
@@ -68,7 +69,7 @@ export interface PendingImportItem {
   matchedRuleId: string | null;
   matchedRuleKeyword: string | null;
   suggestedCategory: string;
-  accepted: boolean; // true for user-accepted categorised rows; uncategorised rows are auto-saved as Other without blocking
+  accepted: boolean;
   isUncategorized: boolean;
 }
 
@@ -85,42 +86,42 @@ export interface PendingImportState {
 export interface CsvColumnMappingPreset {
   id: string;
   name: string;
-  headerRowIndex: number; // 0-based or -1 for auto
+  headerRowIndex: number;
   dateColumn: number;
   descriptionColumn: number;
-  refColumn: number; // -1 if none
-  amountColumn: number; // -1 if separate debit/credit columns
-  typeColumn: number; // -1 if separate debit/credit columns or signed amount
-  debitColumn: number; // -1 if single amount column
-  creditColumn: number; // -1 if single amount column
-  balanceColumn: number; // -1 if none
+  refColumn: number;
+  amountColumn: number;
+  typeColumn: number;
+  debitColumn: number;
+  creditColumn: number;
+  balanceColumn: number;
   dateFormat: 'DMY' | 'MDY' | 'YMD';
+}
+
+export type InvestmentKind = 'stock' | 'mutual_fund' | 'lic';
+
+export interface InvestmentHolding {
+  id: string;
+  name: string;
+  kind: InvestmentKind;
+  amount: number;
+  createdAt?: string;
 }
 
 export interface AppBackupData {
   version: number;
   exportedAt: string;
   transactions: Transaction[];
-  rules: CategoryRule[];
   categories: CategoryDef[];
-  importHistory: ImportLogEntry[];
+  investments?: InvestmentHolding[];
   settings?: Partial<AppSettings>;
 }
 
-export type PageId = 'home' | 'transactions' | 'investments' | 'settings';
+export type PageId = 'home' | 'monthly' | 'investments' | 'settings';
 
 export interface ToastMessage {
   id: string;
   title: string;
   description?: string;
   variant: 'success' | 'info' | 'warning' | 'error';
-}
-
-export interface TransactionFilters {
-  search: string;
-  month: string; // 'ALL' or YYYY-MM
-  category: string; // 'ALL' or category name
-  type: 'ALL' | TransactionType;
-  source: 'ALL' | TransactionSource;
-  uncategorizedOnly: boolean;
 }
