@@ -426,51 +426,42 @@ export function InvestmentsPage({
         </div>
       </div>
 
-      {/* Summary Cards: Total invested, Current value, Gain/loss ₹ & % */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+      {/* Summary Cards: Total invested, Stocks, Mutual Funds, LIC */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Total invested
           </p>
-          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+          <p className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
             {formatINR(metrics.totalInvested)}
           </p>
         </div>
 
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Current value
+            Stocks &amp; ETFs
           </p>
-          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
-            {formatINR(metrics.totalCurrent)}
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
+            {formatINR(metrics.stockInvested)}
           </p>
         </div>
 
-        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Gain / Loss
+            Mutual Funds
           </p>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-            <p
-              className={`tabular-nums text-xl font-bold tracking-tight sm:text-2xl ${
-                metrics.totalGain >= 0
-                  ? 'text-[#047857] dark:text-emerald-400'
-                  : 'text-[#B91C1C] dark:text-red-400'
-              }`}
-            >
-              {formatINR(metrics.totalGain, { showSign: metrics.totalGain > 0 })}
-            </p>
-            <span
-              className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                metrics.totalGain >= 0
-                  ? 'bg-emerald-50 text-[#047857] dark:bg-emerald-950/50 dark:text-emerald-400'
-                  : 'bg-red-50 text-[#B91C1C] dark:bg-red-950/50 dark:text-red-400'
-              }`}
-            >
-              {metrics.totalGain > 0 ? '+' : ''}
-              {metrics.totalGainPct.toFixed(2)}%
-            </span>
-          </div>
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#047857] dark:text-emerald-400">
+            {formatINR(metrics.mfInvested)}
+          </p>
+        </div>
+
+        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:col-span-1 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            LIC
+          </p>
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#3B82F6] dark:text-blue-400">
+            {formatINR(metrics.licInvested)}
+          </p>
         </div>
       </section>
 
@@ -710,7 +701,7 @@ export function InvestmentsPage({
         })}
       </div>
 
-      {/* Stocks Section */}
+      {/* Stocks Section (Name & Price only) */}
       {(activeTab === 'all' || activeTab === 'stock') && (
         <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -721,7 +712,7 @@ export function InvestmentsPage({
               </h3>
             </div>
             <span className="tabular-nums text-sm font-bold text-[#0F172A] dark:text-slate-100">
-              {formatINR(metrics.stockCurrent)}
+              {formatINR(metrics.stockInvested)}
             </span>
           </div>
 
@@ -729,49 +720,16 @@ export function InvestmentsPage({
             {metrics.stockMetrics.map((m) => (
               <div
                 key={m.holding.id}
-                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs font-semibold text-[#0F172A] sm:text-sm dark:text-slate-100">
-                      {m.holding.name}
-                    </p>
-                    {m.linkedCount > 0 && (
-                      <span className="tabular-nums rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-[#3B82F6] dark:bg-[#3B82F6]/15 dark:text-blue-400">
-                        {m.linkedCount} linked
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#64748B] dark:text-slate-400">
-                    <span>
-                      Qty: <strong className="tabular-nums text-[#0F172A] dark:text-slate-200">{m.qty}</strong>
-                    </span>
-                    <span>
-                      Avg buy: <strong className="tabular-nums text-[#0F172A] dark:text-slate-200">{formatINR(m.avgBuy)}</strong>
-                    </span>
-                    <span>
-                      Current price: <strong className="tabular-nums text-[#0F172A] dark:text-slate-200">{formatINR(m.currentPrice)}</strong>
-                    </span>
-                  </div>
-                </div>
+                <p className="min-w-0 truncate text-xs font-semibold text-[#0F172A] sm:text-sm dark:text-slate-100">
+                  {m.holding.name}
+                </p>
 
-                <div className="flex items-center justify-between gap-3 sm:justify-end">
-                  <div className="text-left sm:text-right">
-                    <p className="tabular-nums text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
-                      {formatINR(m.currentValue)}
-                    </p>
-                    <p
-                      className={`tabular-nums text-[11px] font-semibold ${
-                        m.gain >= 0
-                          ? 'text-[#047857] dark:text-emerald-400'
-                          : 'text-[#B91C1C] dark:text-red-400'
-                      }`}
-                    >
-                      {formatINR(m.gain, { showSign: m.gain > 0 })} ({m.gain > 0 ? '+' : ''}
-                      {m.gainPct.toFixed(1)}%)
-                    </p>
-                  </div>
-
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="tabular-nums text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
+                    {formatINR(m.invested)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => openEditModal(m.holding)}
@@ -787,7 +745,7 @@ export function InvestmentsPage({
         </section>
       )}
 
-      {/* Mutual Funds Section */}
+      {/* Mutual Funds Section (Name & Price only) */}
       {(activeTab === 'all' || activeTab === 'mutual_fund') && (
         <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -798,7 +756,7 @@ export function InvestmentsPage({
               </h3>
             </div>
             <span className="tabular-nums text-sm font-bold text-[#0F172A] dark:text-slate-100">
-              {formatINR(metrics.mfCurrent)}
+              {formatINR(metrics.mfInvested)}
             </span>
           </div>
 
@@ -806,59 +764,16 @@ export function InvestmentsPage({
             {metrics.mfMetrics.map((m) => (
               <div
                 key={m.holding.id}
-                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-semibold text-[#0F172A] sm:text-sm dark:text-slate-100">
-                      {m.holding.name}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        m.holding.investmentMode === 'SIP'
-                          ? 'bg-blue-50 text-[#3B82F6] dark:bg-[#3B82F6]/15 dark:text-blue-400'
-                          : 'bg-[#F8FAFC] text-[#64748B] ring-1 ring-[#E2E8F0] dark:bg-[#0F1420] dark:text-slate-300 dark:ring-[#2A3346]'
-                      }`}
-                    >
-                      {m.holding.investmentMode ?? 'Lump Sum'}
-                    </span>
-                  </div>
+                <p className="min-w-0 truncate text-xs font-semibold text-[#0F172A] sm:text-sm dark:text-slate-100">
+                  {m.holding.name}
+                </p>
 
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#64748B] dark:text-slate-400">
-                    <span>
-                      Invested: <strong className="tabular-nums text-[#0F172A] dark:text-slate-200">{formatINR(m.invested)}</strong>
-                    </span>
-                    <span>
-                      Units: <strong className="tabular-nums text-[#0F172A] dark:text-slate-200">{m.holding.units !== undefined ? m.holding.units.toFixed(3) : '—'}</strong>
-                    </span>
-                    {m.holding.investmentMode === 'SIP' && (
-                      <span>
-                        Next SIP:{' '}
-                        <strong className="text-[#0F172A] dark:text-slate-200">
-                          {m.holding.nextSipDate ? formatDateDisplay(m.holding.nextSipDate) : 'Not set'}
-                        </strong>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 sm:justify-end">
-                  <div className="text-left sm:text-right">
-                    <p className="tabular-nums text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
-                      {formatINR(m.currentValue)}
-                    </p>
-                    <p
-                      className={`tabular-nums text-[11px] font-semibold ${
-                        m.gain >= 0
-                          ? 'text-[#047857] dark:text-emerald-400'
-                          : 'text-[#B91C1C] dark:text-red-400'
-                      }`}
-                    >
-                      {formatINR(m.gain, { showSign: m.gain > 0 })} ({m.gain > 0 ? '+' : ''}
-                      {m.gainPct.toFixed(1)}%)
-                    </p>
-                  </div>
-
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="tabular-nums text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
+                    {formatINR(m.invested)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => openEditModal(m.holding)}
@@ -1096,59 +1011,40 @@ export function InvestmentsPage({
 
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5">
               {editingHolding.kind === 'stock' && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
+                    Price / Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editForm.initialInvested ?? ''}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, initialInvested: Number(e.target.value) }))
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
+                  />
+                </div>
+              )}
+
+              {editingHolding.kind === 'mutual_fund' && (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
-                        Quantity
-                      </label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        min="0"
-                        value={editForm.quantity ?? ''}
-                        onChange={(e) =>
-                          setEditForm((f) => ({ ...f, quantity: Number(e.target.value) }))
-                        }
-                        className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
-                        Avg buy price (₹)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editForm.avgBuyPrice ?? ''}
-                        onChange={(e) =>
-                          setEditForm((f) => ({ ...f, avgBuyPrice: Number(e.target.value) }))
-                        }
-                        className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
-                      Current price (₹)
+                      Amount (₹)
                     </label>
                     <input
                       type="number"
                       step="0.01"
                       min="0"
-                      value={editForm.currentPrice ?? ''}
+                      value={editForm.initialInvested ?? ''}
                       onChange={(e) =>
-                        setEditForm((f) => ({ ...f, currentPrice: Number(e.target.value) }))
+                        setEditForm((f) => ({ ...f, initialInvested: Number(e.target.value) }))
                       }
                       className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
                     />
                   </div>
-                </>
-              )}
-
-              {editingHolding.kind === 'mutual_fund' && (
-                <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
@@ -1167,42 +1063,6 @@ export function InvestmentsPage({
                         <option value="SIP">SIP</option>
                         <option value="Lump Sum">Lump Sum</option>
                       </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
-                        Units
-                      </label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        min="0"
-                        value={editForm.units ?? ''}
-                        onChange={(e) =>
-                          setEditForm((f) => ({
-                            ...f,
-                            units: e.target.value ? Number(e.target.value) : undefined,
-                          }))
-                        }
-                        className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
-                        Current value (₹)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editForm.currentValue ?? ''}
-                        onChange={(e) =>
-                          setEditForm((f) => ({ ...f, currentValue: Number(e.target.value) }))
-                        }
-                        className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] outline-none focus:border-[#3B82F6] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100"
-                      />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-slate-300">
