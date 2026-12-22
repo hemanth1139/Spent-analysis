@@ -11,6 +11,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { CsvUploadModal } from './components/CsvUploadModal';
 import { ImportReviewModal } from './components/ImportReviewModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
+import { MonthlyEntryModal } from './components/MonthlyEntryModal';
 import { Sidebar } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
 import {
@@ -181,6 +182,7 @@ export function App({ cloudSession }: AppProps = {}) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(true);
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [monthlyModalOpen, setMonthlyModalOpen] = useState(false);
   const [editingManualTx, setEditingManualTx] = useState<Transaction | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [deleteTargetTx, setDeleteTargetTx] = useState<Transaction | null>(null);
@@ -1142,6 +1144,61 @@ export function App({ cloudSession }: AppProps = {}) {
     [transactions, cloudSession, runCloudSync, addToast]
   );
 
+  const handleSaveMonthlyEntries = useCallback(
+    (
+      monthKey: string,
+      entries: Array<{ category: string; amount: number; type: TransactionType }>
+    ) => {
+      const nowIso = new Date().toISOString();
+      const prefix = `monthly|${monthKey}|`;
+      const existingMonthlyIds = transactions
+        .filter((tx) => tx.id.startsWith(prefix))
+        .map((tx) => tx.id);
+
+      const newMonthlyTxs: Transaction[] = entries.map((entry) => ({
+        id: `${prefix}${entry.category}`,
+        date: `${monthKey}-01`,
+        monthKey,
+        description: 'Monthly summary',
+        merchant: entry.category,
+        refNo: '',
+        amount: entry.amount,
+        type: entry.type,
+        category: entry.category,
+        source: 'manual',
+        paymentMode: 'Other Bank',
+        manualCategory: true,
+        createdAt: nowIso,
+      }));
+
+      const newIds = new Set(newMonthlyTxs.map((tx) => tx.id));
+      const removedIds = existingMonthlyIds.filter((id) => !newIds.has(id));
+
+      setTransactions((prev) => [
+        ...prev.filter((tx) => !tx.id.startsWith(prefix)),
+        ...newMonthlyTxs,
+      ]);
+      setSelectedMonth(monthKey);
+
+      if (cloudSession) {
+        runCloudSync(async () => {
+          if (newMonthlyTxs.length > 0) {
+            await upsertRemoteTransactions(cloudSession.userId, newMonthlyTxs);
+          }
+          for (const id of removedIds) {
+            await deleteRemoteTransaction(cloudSession.userId, id);
+          }
+        }, 'Failed to save monthly entries');
+      }
+
+      addToast(
+        'Month saved',
+        `Saved ${entries.length} ${entries.length === 1 ? 'category' : 'categories'} for ${monthKey}.`
+      );
+    },
+    [transactions, cloudSession, runCloudSync, addToast]
+  );
+
   const handleAssignInvestment = useCallback(
     (targetTx: Transaction, holdingId: string | null) => {
       const targetHolding = investmentHoldings.find((h) => h.id === holdingId);
@@ -1691,6 +1748,7 @@ export function App({ cloudSession }: AppProps = {}) {
               onOpenCategoryTransactions={handleOpenCategoryTransactions}
               onOpenUncategorized={(month) => handleJumpToUncategorized(month)}
               onOpenInvestments={() => setActivePage('investments')}
+              onOpenMonthlyEntry={() => setMonthlyModalOpen(true)}
               onOpenUpload={handleOpenUploadModal}
               onOpenAdd={handleOpenAddModal}
             />
@@ -1801,6 +1859,16 @@ export function App({ cloudSession }: AppProps = {}) {
           onCancelImport={handleCancelImport}
         />
       )}
+
+      {/* Monthly Category Entry Modal */}
+      <MonthlyEntryModal
+        open={monthlyModalOpen}
+        defaultMonth={selectedMonth}
+        categories={categories}
+        existingTransactions={transactions}
+        onClose={() => setMonthlyModalOpen(false)}
+        onSaveMonth={handleSaveMonthlyEntries}
+      />
 
       {/* Add / Edit Manual Entry Modal */}
       <ManualEntryModal
