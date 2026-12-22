@@ -344,6 +344,12 @@ export function HomePage({
       .sort((a, b) => b.value - a.value);
   }, [transactions, countsAsSpend, categoryColorMap]);
 
+  // Size the category label column to fit the longest name (~7px per char at 11px font)
+  const allTimeYAxisWidth = useMemo(() => {
+    const longest = allTimeCategoryData.reduce((max, r) => Math.max(max, r.name.length), 0);
+    return Math.min(200, Math.max(90, longest * 7 + 16));
+  }, [allTimeCategoryData]);
+
   const { totalInvested, licTotal } = useMemo(() => {
     let inv = 0;
     let lic = 0;
@@ -673,7 +679,7 @@ export function HomePage({
           ) : (
             <div
               className="w-full"
-              style={{ height: Math.min(420, Math.max(220, allTimeCategoryData.length * 34 + 60)) }}
+              style={{ height: Math.min(480, Math.max(220, allTimeCategoryData.length * 38 + 60)) }}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -692,7 +698,8 @@ export function HomePage({
                   <YAxis
                     type="category"
                     dataKey="name"
-                    width={110}
+                    width={allTimeYAxisWidth}
+                    interval={0}
                     tick={{ fontSize: 11, fill: axisTickColor }}
                     axisLine={{ stroke: gridColor }}
                     tickLine={false}
