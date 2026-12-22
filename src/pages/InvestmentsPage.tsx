@@ -325,7 +325,7 @@ export function InvestmentsPage({
               const contribs = sortedContributions(item);
               return (
                 <div key={item.id}>
-                  <div className="flex items-center justify-between gap-2 py-3 first:pt-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3 first:pt-0">
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : item.id)}
@@ -343,7 +343,7 @@ export function InvestmentsPage({
                       )}
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="ml-auto flex shrink-0 items-center gap-1.5">
                       <span className="tabular-nums mr-1 text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
                         {formatINR(item.amount)}
                       </span>

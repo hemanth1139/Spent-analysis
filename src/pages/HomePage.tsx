@@ -24,6 +24,7 @@ import {
   YAxis,
 } from 'recharts';
 import { INCOME_CATEGORY } from '../data/defaults';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { CategoryDef, InvestmentHolding, Transaction } from '../types';
 import {
   formatINR,
@@ -197,6 +198,7 @@ export function HomePage({
   onOpenMonthlyEntry,
   onOpenInvestments,
 }: HomePageProps) {
+  const isMobile = useIsMobile();
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
     categories.forEach((c) => map.set(c.name, c.color));
@@ -387,6 +389,19 @@ export function HomePage({
   const axisTickColor = isDark ? '#A8A29E' : '#78716C';
   const gridColor = isDark ? '#2B261C' : '#E2E8F0';
 
+  const allTimeLabelWidth = Math.min(
+    140,
+    Math.max(84, ...allTimeCategoryData.map((r) => r.name.length * 6.5))
+  );
+  const allTimeMobileHeight = Math.min(
+    520,
+    allTimeCategoryData.length * 36 + 44
+  );
+  const monthlyMobileHeight = Math.min(
+    560,
+    monthlyTrendData.length * 36 + 44
+  );
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Wealth-in-spend toggle (month selector lives in the top header) */}
@@ -430,12 +445,12 @@ export function HomePage({
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Spent
           </p>
-          <p className="tabular-nums mt-1.5 text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl dark:text-slate-100">
+          <p className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-4xl dark:text-slate-100">
             {formatINR(spent, { noDecimals: true })}
           </p>
 
           {comparison && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-medium sm:text-xs">
               {comparison.diff > 0 ? (
                 <span className="inline-flex items-center gap-1 text-[#B91C1C] dark:text-red-400">
                   <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
@@ -476,7 +491,7 @@ export function HomePage({
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Received
           </p>
-          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
             {formatINR(received, { noDecimals: true })}
           </p>
         </div>
@@ -487,7 +502,7 @@ export function HomePage({
               <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
                 Left over
               </p>
-              <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
+              <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
                 {formatINR(leftOver, { noDecimals: true })}
               </p>
             </>
@@ -496,7 +511,7 @@ export function HomePage({
               <p className="text-xs font-medium text-[#B91C1C] dark:text-red-400">
                 Left over
               </p>
-              <p className="tabular-nums mt-1.5 text-base font-bold tracking-tight text-[#B91C1C] sm:text-lg dark:text-red-400">
+              <p className="tabular-nums mt-1.5 text-sm font-bold tracking-tight text-[#B91C1C] sm:text-lg dark:text-red-400">
                 Overspent by {formatINR(Math.abs(leftOver), { noDecimals: true })}
               </p>
             </>
@@ -516,7 +531,7 @@ export function HomePage({
             <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" />
           </div>
           <div className="mt-1.5">
-            <p className="tabular-nums text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+            <p className="tabular-nums text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
               {formatINR(totalInvested, { noDecimals: true })}
             </p>
             {licTotal > 0 && (
@@ -670,8 +685,75 @@ export function HomePage({
               No spending recorded yet.
             </p>
           ) : (
-            <div className="w-full" style={{ height: 300 }}>
+            <div
+              className="w-full"
+              style={{ height: isMobile ? allTimeMobileHeight : 300 }}
+            >
               <ResponsiveContainer width="100%" height="100%">
+                {isMobile ? (
+                  <BarChart
+                    data={allTimeCategoryData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 40, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                      stroke={gridColor}
+                    />
+                    <XAxis
+                      type="number"
+                      tickFormatter={(v: number) => formatINRShort(v)}
+                      tick={{ fontSize: 10, fill: axisTickColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={allTimeLabelWidth}
+                      tick={{ fontSize: 10, fill: axisTickColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload || payload.length === 0)
+                          return null;
+                        const row = payload[0]?.payload as
+                          | { name?: string; value?: number; color?: string }
+                          | undefined;
+                        if (!row) return null;
+                        return (
+                          <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: row.color }}
+                              />
+                              <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                                {row.name}
+                              </span>
+                            </div>
+                            <p className="tabular-nums mt-1 font-bold text-[#0F172A] dark:text-slate-100">
+                              {formatINR(row.value ?? 0, { noDecimals: true })}
+                            </p>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar
+                      dataKey="value"
+                      name="Spent"
+                      radius={[0, 4, 4, 0]}
+                      maxBarSize={18}
+                    >
+                      {allTimeCategoryData.map((row) => (
+                        <Cell key={row.name} fill={row.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                ) : (
                 <BarChart
                   data={allTimeCategoryData}
                   margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
@@ -729,6 +811,7 @@ export function HomePage({
                     ))}
                   </Bar>
                 </BarChart>
+                )}
               </ResponsiveContainer>
             </div>
           )}
@@ -755,8 +838,55 @@ export function HomePage({
               </p>
             </div>
           ) : (
-            <div className="h-[220px] w-full">
+            <div
+              className="w-full"
+              style={{ height: isMobile ? monthlyMobileHeight : 220 }}
+            >
               <ResponsiveContainer width="100%" height="100%">
+                {isMobile ? (
+                  <ComposedChart
+                    data={monthlyTrendData}
+                    layout="vertical"
+                    margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                      stroke={gridColor}
+                    />
+                    <XAxis
+                      type="number"
+                      tickFormatter={(v: number) => formatINRShort(v)}
+                      tick={{ fontSize: 10, fill: axisTickColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="label"
+                      width={52}
+                      tick={{ fontSize: 10, fill: axisTickColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<SpentReceivedTooltip />} />
+                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+                    <Bar
+                      dataKey="spent"
+                      name="Spent"
+                      fill={spentColor}
+                      radius={[0, 4, 4, 0]}
+                      maxBarSize={12}
+                    />
+                    <Bar
+                      dataKey="received"
+                      name="Received"
+                      fill={receivedColor}
+                      radius={[0, 4, 4, 0]}
+                      maxBarSize={12}
+                    />
+                  </ComposedChart>
+                ) : (
                 <ComposedChart
                   data={monthlyTrendData}
                   margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
@@ -791,6 +921,7 @@ export function HomePage({
                     maxBarSize={24}
                   />
                 </ComposedChart>
+                )}
               </ResponsiveContainer>
             </div>
           )}

@@ -218,7 +218,7 @@ export function MonthlyEntryPage({
   const renderAmountInput = (catName: string, ariaLabel: string) => {
     const overriding = catName in overrides;
     return (
-      <div className="relative w-32 shrink-0 sm:w-40">
+      <div className="relative w-full shrink-0 sm:w-40">
         <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#64748B] dark:text-slate-400">
           {overriding ? '₹' : '+₹'}
         </span>
@@ -367,7 +367,7 @@ export function MonthlyEntryPage({
             return (
               <div
                 key={cat.id}
-                className="flex items-center justify-between gap-3 border-b border-[#F8FAFC] py-3 last:border-b-0 dark:border-[#0C0B09]"
+                className="flex flex-col gap-2.5 border-b border-[#F8FAFC] py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 dark:border-[#0C0B09]"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
