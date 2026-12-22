@@ -1,11 +1,8 @@
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   CalendarPlus,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Minus,
   TrendingUp,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -31,6 +28,7 @@ import {
   formatINRShort,
   formatMonthLabel,
   formatMonthShort,
+  getTodayISO,
 } from '../utils/format';
 
 export interface HomePageProps {
@@ -226,46 +224,39 @@ export function HomePage({
     return transactions.filter((tx) => tx.monthKey === selectedMonth);
   }, [transactions, selectedMonth]);
 
-  const { spent, received, leftOver } = useMemo(() => {
-    let totalSpent = 0;
-    let totalReceived = 0;
+  const spent = useMemo(() => {
+    let total = 0;
     for (const tx of monthTxs) {
-      if (countsAsSpend(tx)) totalSpent += tx.amount;
-      else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
-        totalReceived += tx.amount;
-      }
+      if (countsAsSpend(tx)) total += tx.amount;
     }
-    return {
-      spent: totalSpent,
-      received: totalReceived,
-      leftOver: totalReceived - totalSpent,
-    };
+    return total;
   }, [monthTxs, countsAsSpend]);
 
-  // Comparison with previous saved month
-  const prevMonthKey = useMemo(() => {
-    if (selectedMonth === 'ALL') return null;
-    const idx = availableMonths.indexOf(selectedMonth);
-    if (idx === -1 || idx + 1 >= availableMonths.length) return null;
-    return availableMonths[idx + 1];
-  }, [selectedMonth, availableMonths]);
+  const viewMonthKey =
+    selectedMonth === 'ALL' ? getTodayISO().slice(0, 7) : selectedMonth;
 
-  const comparison = useMemo(() => {
-    if (!prevMonthKey) return null;
-    let prevSpent = 0;
-    for (const tx of transactions) {
-      if (tx.monthKey === prevMonthKey && countsAsSpend(tx)) {
-        prevSpent += tx.amount;
+  const { overallSpent, overallReceived, monthSpent, monthReceived } =
+    useMemo(() => {
+      let oS = 0;
+      let oR = 0;
+      let mS = 0;
+      let mR = 0;
+      for (const tx of transactions) {
+        if (countsAsSpend(tx)) {
+          oS += tx.amount;
+          if (tx.monthKey === viewMonthKey) mS += tx.amount;
+        } else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
+          oR += tx.amount;
+          if (tx.monthKey === viewMonthKey) mR += tx.amount;
+        }
       }
-    }
-    const diff = spent - prevSpent;
-    const pct = prevSpent > 0 ? (diff / prevSpent) * 100 : null;
-    return {
-      prevLabel: formatMonthShort(prevMonthKey),
-      diff,
-      pct,
-    };
-  }, [prevMonthKey, transactions, spent, countsAsSpend]);
+      return {
+        overallSpent: oS,
+        overallReceived: oR,
+        monthSpent: mS,
+        monthReceived: mR,
+      };
+    }, [transactions, countsAsSpend, viewMonthKey]);
 
   // 1. Donut data: Top 5 categories + "Other" (excludes wealth categories when toggle is off)
   const { donutSlices, otherItems } = useMemo(() => {
@@ -439,89 +430,48 @@ export function HomePage({
         </button>
       </div>
 
-      {/* Summary Tiles: 4 equal KPI cards */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Summary Tiles: overall + selected-month + invested */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Spent
+            Overall Spent
           </p>
-          <p className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-4xl dark:text-slate-100">
-            {formatINR(spent, { noDecimals: true })}
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+            {formatINR(overallSpent, { noDecimals: true })}
           </p>
-
-          {comparison && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-medium sm:text-xs">
-              {comparison.diff > 0 ? (
-                <span className="inline-flex items-center gap-1 text-[#B91C1C] dark:text-red-400">
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                  <span className="tabular-nums">
-                    {formatINR(comparison.diff, { noDecimals: true })}
-                  </span>{' '}
-                  more than {comparison.prevLabel}
-                  {comparison.pct !== null && (
-                    <span className="tabular-nums rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold dark:bg-red-950/50">
-                      +{Math.round(comparison.pct)}%
-                    </span>
-                  )}
-                </span>
-              ) : comparison.diff < 0 ? (
-                <span className="inline-flex items-center gap-1 text-[#047857] dark:text-emerald-400">
-                  <ArrowDownRight className="h-3.5 w-3.5 shrink-0" />
-                  <span className="tabular-nums">
-                    {formatINR(Math.abs(comparison.diff), { noDecimals: true })}
-                  </span>{' '}
-                  less than {comparison.prevLabel}
-                  {comparison.pct !== null && (
-                    <span className="tabular-nums rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold dark:bg-emerald-950/50">
-                      {Math.round(comparison.pct)}%
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[#64748B] dark:text-slate-400">
-                  <Minus className="h-3.5 w-3.5 shrink-0" />
-                  Same as {comparison.prevLabel}
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Received
+            Overall Received
           </p>
           <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
-            {formatINR(received, { noDecimals: true })}
+            {formatINR(overallReceived, { noDecimals: true })}
           </p>
         </div>
 
         <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          {leftOver >= 0 ? (
-            <>
-              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-                Left over
-              </p>
-              <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
-                {formatINR(leftOver, { noDecimals: true })}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-xs font-medium text-[#B91C1C] dark:text-red-400">
-                Left over
-              </p>
-              <p className="tabular-nums mt-1.5 text-sm font-bold tracking-tight text-[#B91C1C] sm:text-lg dark:text-red-400">
-                Overspent by {formatINR(Math.abs(leftOver), { noDecimals: true })}
-              </p>
-            </>
-          )}
+          <p className="truncate text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Spent · {formatMonthShort(viewMonthKey)}
+          </p>
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+            {formatINR(monthSpent, { noDecimals: true })}
+          </p>
+        </div>
+
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
+          <p className="truncate text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Received · {formatMonthShort(viewMonthKey)}
+          </p>
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
+            {formatINR(monthReceived, { noDecimals: true })}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenInvestments}
-          className="flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#C9A22E] sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F] dark:hover:border-[#E7C86A]"
+          className="col-span-2 flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#C9A22E] sm:p-5 lg:col-span-1 dark:border-[#2B261C] dark:bg-[#16140F] dark:hover:border-[#E7C86A]"
         >
           <div className="flex w-full items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
