@@ -8,7 +8,7 @@ interface BottomNavProps {
 
 const MOBILE_TABS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Home', icon: Home },
-  { id: 'monthly', label: 'Monthly', icon: CalendarPlus },
+  { id: 'monthly', label: 'Entry', icon: CalendarPlus },
   { id: 'investments', label: 'Invest', icon: TrendingUp },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];

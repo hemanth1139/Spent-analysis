@@ -2,7 +2,10 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarPlus,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
+  GitCompareArrows,
   Minus,
   TrendingUp,
 } from 'lucide-react';
@@ -41,9 +44,13 @@ export interface HomePageProps {
   availableMonths: string[];
   onChangeMonth: (month: string) => void;
   isDark: boolean;
+  includeWealthInSpent: boolean;
+  onToggleWealthInSpent: () => void;
   onOpenMonthlyEntry: () => void;
   onOpenInvestments: () => void;
 }
+
+const WEALTH_SPEND_CATEGORIES = new Set(['Investments', 'Insurance & LIC']);
 
 interface TrendDatum {
   monthKey: string;
@@ -142,16 +149,20 @@ function SpentReceivedTooltip({
 function DonutTooltip({
   active,
   payload,
+  otherItems,
 }: {
   active?: boolean;
   payload?: GenericTooltipEntry[];
+  otherItems?: Array<{ name: string; value: number; color: string }>;
 }) {
   if (!active || !payload || payload.length === 0) return null;
   const slice = payload[0]?.payload;
   if (!slice) return null;
 
+  const isOther = slice.name === 'Other' && otherItems && otherItems.length > 0;
+
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+    <div className="max-w-[220px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
       <div className="flex items-center gap-2">
         <span
           className="h-2.5 w-2.5 rounded-full"
@@ -167,6 +178,27 @@ function DonutTooltip({
           ({slice.pct}%)
         </span>
       </p>
+      {isOther && (
+        <div className="mt-1.5 space-y-1 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2A3346]">
+          {otherItems.map((item) => (
+            <div
+              key={item.name}
+              className="flex items-center justify-between gap-3"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 text-[#475569] dark:text-slate-300">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate">{item.name}</span>
+              </span>
+              <span className="tabular-nums shrink-0 font-medium text-[#0F172A] dark:text-slate-100">
+                {formatINR(item.value, { noDecimals: true })}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -234,8 +266,9 @@ export function HomePage({
   investments,
   selectedMonth,
   availableMonths,
-  onChangeMonth,
   isDark,
+  includeWealthInSpent,
+  onToggleWealthInSpent,
   onOpenMonthlyEntry,
   onOpenInvestments,
 }: HomePageProps) {
@@ -257,6 +290,22 @@ export function HomePage({
     categories.forEach((c) => map.set(c.name, c.color));
     return map;
   }, [categories]);
+
+  const excludedSpendCatNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of categories) {
+      if (c.excludeFromSpend) set.add(c.name);
+    }
+    if (!includeWealthInSpent) {
+      WEALTH_SPEND_CATEGORIES.forEach((n) => set.add(n));
+    }
+    return set;
+  }, [categories, includeWealthInSpent]);
+
+  const countsAsSpend = useMemo(() => {
+    return (tx: Transaction) =>
+      tx.type === 'DR' && !excludedSpendCatNames.has(tx.category);
+  }, [excludedSpendCatNames]);
 
   const spendingCategoryNames = useMemo(() => {
     const set = new Set<string>();
@@ -288,7 +337,7 @@ export function HomePage({
     let totalSpent = 0;
     let totalReceived = 0;
     for (const tx of monthTxs) {
-      if (tx.type === 'DR') totalSpent += tx.amount;
+      if (countsAsSpend(tx)) totalSpent += tx.amount;
       else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
         totalReceived += tx.amount;
       }
@@ -298,7 +347,7 @@ export function HomePage({
       received: totalReceived,
       leftOver: totalReceived - totalSpent,
     };
-  }, [monthTxs]);
+  }, [monthTxs, countsAsSpend]);
 
   // Comparison with previous saved month
   const prevMonthKey = useMemo(() => {
@@ -312,7 +361,7 @@ export function HomePage({
     if (!prevMonthKey) return null;
     let prevSpent = 0;
     for (const tx of transactions) {
-      if (tx.monthKey === prevMonthKey && tx.type === 'DR') {
+      if (tx.monthKey === prevMonthKey && countsAsSpend(tx)) {
         prevSpent += tx.amount;
       }
     }
@@ -323,13 +372,13 @@ export function HomePage({
       diff,
       pct,
     };
-  }, [prevMonthKey, transactions, spent]);
+  }, [prevMonthKey, transactions, spent, countsAsSpend]);
 
-  // 1. Donut data: Top 5 categories + "Other"
-  const donutSlices = useMemo<DonutSlice[]>(() => {
+  // 1. Donut data: Top 5 categories + "Other" (excludes wealth categories when toggle is off)
+  const { donutSlices, otherItems } = useMemo(() => {
     const totals = new Map<string, number>();
     for (const tx of monthTxs) {
-      if (tx.type !== 'DR') continue;
+      if (!countsAsSpend(tx)) continue;
       totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amount);
     }
 
@@ -341,7 +390,7 @@ export function HomePage({
       }))
       .sort((a, b) => b.value - a.value);
 
-    if (sorted.length === 0) return [];
+    if (sorted.length === 0) return { donutSlices: [] as DonutSlice[], otherItems: [] as typeof sorted };
 
     const top5 = sorted.slice(0, 5);
     const rest = sorted.slice(5);
@@ -352,11 +401,16 @@ export function HomePage({
         ? [...top5, { name: 'Other', value: restSum, color: '#94A3B8' }]
         : top5;
 
-    return combined.map((item) => ({
-      ...item,
-      pct: spent > 0 ? Math.round((item.value / spent) * 100) : 0,
-    }));
-  }, [monthTxs, categoryColorMap, spent]);
+    return {
+      donutSlices: combined.map((item) => ({
+        ...item,
+        pct: spent > 0 ? Math.round((item.value / spent) * 100) : 0,
+      })),
+      otherItems: rest,
+    };
+  }, [monthTxs, categoryColorMap, spent, countsAsSpend]);
+
+  const [otherExpanded, setOtherExpanded] = useState(false);
 
   const trendLimit = isMobileViewport ? 6 : 12;
   const hasMultipleMonths = availableMonths.length >= 2;
@@ -366,8 +420,10 @@ export function HomePage({
     const map = new Map<string, { spent: number; received: number }>();
     for (const tx of transactions) {
       const bucket = map.get(tx.monthKey) ?? { spent: 0, received: 0 };
-      if (tx.type === 'DR') bucket.spent += tx.amount;
-      else bucket.received += tx.amount;
+      if (countsAsSpend(tx)) bucket.spent += tx.amount;
+      else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
+        bucket.received += tx.amount;
+      }
       map.set(tx.monthKey, bucket);
     }
 
@@ -381,7 +437,7 @@ export function HomePage({
         leftOver: Math.round(vals.received - vals.spent),
       }))
       .slice(-trendLimit);
-  }, [transactions, trendLimit]);
+  }, [transactions, trendLimit, countsAsSpend]);
 
   // 3. Line: Savings rate by month = (Received - Spent) / Received * 100 (skip Received === 0)
   const savingsRateData = useMemo<SavingsDatum[]>(() => {
@@ -413,6 +469,12 @@ export function HomePage({
     }));
   }, [activeTrendCategory, availableMonths, transactions, trendLimit]);
 
+  const categoryTrendAvg = useMemo(() => {
+    if (categoryTrendData.length === 0) return 0;
+    const sum = categoryTrendData.reduce((s, d) => s + d.amount, 0);
+    return sum / categoryTrendData.length;
+  }, [categoryTrendData]);
+
   // 5. Biggest changes vs previous saved month (hidden for All Time)
   const biggestChanges = useMemo(() => {
     if (!prevMonthKey || selectedMonth === 'ALL') return [];
@@ -421,7 +483,7 @@ export function HomePage({
     const prevMap = new Map<string, number>();
 
     for (const tx of transactions) {
-      if (tx.type !== 'DR') continue;
+      if (!countsAsSpend(tx)) continue;
       if (tx.monthKey === selectedMonth) {
         currMap.set(tx.category, (currMap.get(tx.category) ?? 0) + tx.amount);
       } else if (tx.monthKey === prevMonthKey) {
@@ -453,7 +515,47 @@ export function HomePage({
       .slice(0, 6);
 
     return rows;
-  }, [prevMonthKey, selectedMonth, transactions, categoryColorMap]);
+  }, [prevMonthKey, selectedMonth, transactions, categoryColorMap, countsAsSpend]);
+
+  // 6. Month-vs-month category comparison
+  const [compareMonthA, setCompareMonthA] = useState<string>('');
+  const [compareMonthB, setCompareMonthB] = useState<string>('');
+  const compareDefaults = useMemo(() => {
+    const valid = (m: string) => availableMonths.includes(m);
+    const a =
+      compareMonthA && valid(compareMonthA)
+        ? compareMonthA
+        : selectedMonth !== 'ALL' && valid(selectedMonth)
+          ? selectedMonth
+          : availableMonths[0] ?? '';
+    const b =
+      compareMonthB && valid(compareMonthB)
+        ? compareMonthB
+        : availableMonths.find((m) => m !== a) ?? '';
+    return { a, b };
+  }, [compareMonthA, compareMonthB, availableMonths, selectedMonth]);
+
+  const comparisonData = useMemo(() => {
+    const { a, b } = compareDefaults;
+    if (!a || !b || a === b) return { rows: [] as Array<Record<string, string | number>>, labelA: a, labelB: b };
+    const totalsA = new Map<string, number>();
+    const totalsB = new Map<string, number>();
+    for (const tx of transactions) {
+      if (tx.type !== 'DR') continue;
+      if (tx.monthKey === a) totalsA.set(tx.category, (totalsA.get(tx.category) ?? 0) + tx.amount);
+      else if (tx.monthKey === b) totalsB.set(tx.category, (totalsB.get(tx.category) ?? 0) + tx.amount);
+    }
+    const names = Array.from(new Set([...totalsA.keys(), ...totalsB.keys()]))
+      .map((name) => ({
+        name,
+        color: categoryColorMap.get(name) ?? '#6D28D9',
+        a: Math.round(totalsA.get(name) ?? 0),
+        b: Math.round(totalsB.get(name) ?? 0),
+      }))
+      .filter((r) => r.a > 0 || r.b > 0)
+      .sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b));
+    return { rows: names, labelA: a, labelB: b };
+  }, [compareDefaults, transactions, categoryColorMap]);
 
   const { totalInvested, licTotal } = useMemo(() => {
     let inv = 0;
@@ -501,35 +603,44 @@ export function HomePage({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Month selector + Edit Month */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <select
-          aria-label="Select month"
-          value={selectedMonth}
-          onChange={(e) => onChangeMonth(e.target.value)}
-          className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none transition focus:border-[#6D28D9] sm:min-h-10 sm:text-xs dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
-        >
-          <option value="ALL">All Time</option>
-          {availableMonths.map((m) => (
-            <option key={m} value={m}>
-              {formatMonthLabel(m)}
-            </option>
-          ))}
-        </select>
-
+      {/* Wealth-in-spend toggle (month selector lives in the top header) */}
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
+            Include Investments &amp; LIC in Spent
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+            {includeWealthInSpent
+              ? 'Investments & LIC count toward Spent'
+              : 'Off — wealth-building excluded from Spent & category chart'}
+          </p>
+        </div>
         <button
           type="button"
-          onClick={onOpenMonthlyEntry}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5B21B6] sm:min-h-9 dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+          role="switch"
+          aria-checked={includeWealthInSpent}
+          aria-label="Include Investments & LIC in Spent"
+          onClick={onToggleWealthInSpent}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+            includeWealthInSpent
+              ? 'bg-[#6D28D9] dark:bg-[#8B5CF6]'
+              : 'bg-slate-300 dark:bg-[#2A3346]'
+          }`}
         >
-          <CalendarPlus className="h-3.5 w-3.5" />
-          Edit month
+          <span
+            className="inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform"
+            style={{
+              transform: includeWealthInSpent
+                ? 'translateX(22px)'
+                : 'translateX(4px)',
+            }}
+          />
         </button>
       </div>
 
-      {/* Summary Tiles: Spent, Received, Left over + Small Investments Card */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]">
+      {/* Summary Tiles: 4 equal KPI cards */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Spent
           </p>
@@ -575,7 +686,7 @@ export function HomePage({
           )}
         </div>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Received
           </p>
@@ -584,7 +695,7 @@ export function HomePage({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
           {leftOver >= 0 ? (
             <>
               <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
@@ -609,7 +720,7 @@ export function HomePage({
         <button
           type="button"
           onClick={onOpenInvestments}
-          className="col-span-2 flex min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#6D28D9] sm:col-span-1 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E] dark:hover:border-[#8B5CF6]"
+          className="flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#6D28D9] sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E] dark:hover:border-[#8B5CF6]"
         >
           <div className="flex w-full items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
@@ -663,12 +774,19 @@ export function HomePage({
                       outerRadius={88}
                       paddingAngle={2}
                       stroke="none"
+                      className="cursor-pointer"
+                      onClick={(entry) => {
+                        const name = (entry as { name?: string })?.name;
+                        if (name === 'Other') setOtherExpanded((v) => !v);
+                      }}
                     >
                       {donutSlices.map((slice) => (
                         <Cell key={slice.name} fill={slice.color} />
                       ))}
                     </Pie>
-                    <Tooltip content={<DonutTooltip />} />
+                    <Tooltip
+                      content={<DonutTooltip otherItems={otherItems} />}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -681,29 +799,70 @@ export function HomePage({
                 </div>
               </div>
 
-              <div className="space-y-2">
-                {donutSlices.map((slice) => (
-                  <div
-                    key={slice.name}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: slice.color }}
-                      />
-                      <span className="truncate font-medium text-[#0F172A] dark:text-slate-100">
-                        {slice.name}
-                      </span>
+              <div className="space-y-1.5">
+                {donutSlices.map((slice) => {
+                  const isOtherExpandable =
+                    slice.name === 'Other' && otherItems.length > 0;
+                  return (
+                    <div key={slice.name}>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: slice.color }}
+                          />
+                          {isOtherExpandable ? (
+                            <button
+                              type="button"
+                              onClick={() => setOtherExpanded((v) => !v)}
+                              className="flex min-w-0 items-center gap-1 truncate font-medium text-[#0F172A] dark:text-slate-100"
+                              aria-expanded={otherExpanded}
+                            >
+                              <span className="truncate">{slice.name}</span>
+                              {otherExpanded ? (
+                                <ChevronUp className="h-3 w-3 shrink-0 text-[#64748B]" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3 shrink-0 text-[#64748B]" />
+                              )}
+                            </button>
+                          ) : (
+                            <span className="truncate font-medium text-[#0F172A] dark:text-slate-100">
+                              {slice.name}
+                            </span>
+                          )}
+                        </div>
+                        <span className="tabular-nums shrink-0 font-semibold text-[#0F172A] dark:text-slate-100">
+                          {formatINR(slice.value, { noDecimals: true })}{' '}
+                          <span className="font-normal text-[#64748B] dark:text-slate-400">
+                            ({slice.pct}%)
+                          </span>
+                        </span>
+                      </div>
+
+                      {isOtherExpandable && otherExpanded && (
+                        <div className="ml-4.5 mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-[#2A3346]">
+                          {otherItems.map((item) => (
+                            <div
+                              key={item.name}
+                              className="flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5 text-[#475569] dark:text-slate-400">
+                                <span
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: item.color }}
+                                />
+                                <span className="truncate">{item.name}</span>
+                              </span>
+                              <span className="tabular-nums shrink-0 font-medium text-[#0F172A] dark:text-slate-200">
+                                {formatINR(item.value, { noDecimals: true })}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <span className="tabular-nums shrink-0 font-semibold text-[#0F172A] dark:text-slate-100">
-                      {formatINR(slice.value, { noDecimals: true })}{' '}
-                      <span className="font-normal text-[#64748B] dark:text-slate-400">
-                        ({slice.pct}%)
-                      </span>
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -838,9 +997,16 @@ export function HomePage({
         {/* 4. Category trend */}
         <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Category trend
-            </h2>
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Category trend
+              </h2>
+              {categoryTrendAvg > 0 && (
+                <span className="tabular-nums text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                  Avg: {formatINR(categoryTrendAvg, { noDecimals: true })}/mo
+                </span>
+              )}
+            </div>
             {hasMultipleMonths && spendingCategoryNames.length > 0 && (
               <select
                 aria-label="Select category for trend"
@@ -884,6 +1050,20 @@ export function HomePage({
                     tickLine={false}
                   />
                   <Tooltip content={<CategoryTrendTooltip />} />
+                  {categoryTrendAvg > 0 && (
+                    <ReferenceLine
+                      y={categoryTrendAvg}
+                      stroke={axisTickColor}
+                      strokeDasharray="5 5"
+                      strokeOpacity={0.7}
+                      label={{
+                        value: `Avg ${formatINRShort(categoryTrendAvg)}`,
+                        position: 'insideTopRight',
+                        fill: axisTickColor,
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
                   <Bar
                     dataKey="amount"
                     name={activeTrendCategory}
@@ -897,6 +1077,124 @@ export function HomePage({
           )}
         </section>
       </div>
+
+      {/* Month-vs-Month category comparison */}
+      {availableMonths.length >= 2 && (
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <GitCompareArrows className="h-4 w-4 text-[#6D28D9] dark:text-[#8B5CF6]" />
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Compare months by category
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Compare month A"
+                value={compareDefaults.a}
+                onChange={(e) => setCompareMonthA(e.target.value)}
+                className="min-h-[36px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+              >
+                {availableMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthLabel(m)}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                vs
+              </span>
+              <select
+                aria-label="Compare month B"
+                value={compareDefaults.b}
+                onChange={(e) => setCompareMonthB(e.target.value)}
+                className="min-h-[36px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+              >
+                {availableMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {comparisonData.rows.length === 0 || comparisonData.labelA === comparisonData.labelB ? (
+            <p className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400">
+              Pick two different months to compare.
+            </p>
+          ) : (
+            <div
+              className="w-full"
+              style={{ height: Math.min(420, Math.max(220, comparisonData.rows.length * 34 + 60)) }}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={comparisonData.rows}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridColor} />
+                  <XAxis
+                    type="number"
+                    tickFormatter={(v: number) => formatINRShort(v)}
+                    tick={{ fontSize: 11, fill: axisTickColor }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={110}
+                    tick={{ fontSize: 11, fill: axisTickColor }}
+                    axisLine={{ stroke: gridColor }}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const row = payload[0]?.payload as
+                        | { name?: string; a?: number; b?: number; color?: string }
+                        | undefined;
+                      if (!row) return null;
+                      return (
+                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-100">
+                            {row.name}
+                          </p>
+                          <p className="tabular-nums mt-1 text-[#6D28D9] dark:text-[#8B5CF6]">
+                            {formatMonthShort(comparisonData.labelA)}:{' '}
+                            {formatINR(row.a ?? 0, { noDecimals: true })}
+                          </p>
+                          <p className="tabular-nums text-[#047857] dark:text-emerald-400">
+                            {formatMonthShort(comparisonData.labelB)}:{' '}
+                            {formatINR(row.b ?? 0, { noDecimals: true })}
+                          </p>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                  <Bar
+                    dataKey="a"
+                    name={formatMonthLabel(comparisonData.labelA)}
+                    fill={violetColor}
+                    radius={[0, 4, 4, 0]}
+                    maxBarSize={14}
+                  />
+                  <Bar
+                    dataKey="b"
+                    name={formatMonthLabel(comparisonData.labelB)}
+                    fill={receivedColor}
+                    radius={[0, 4, 4, 0]}
+                    maxBarSize={14}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 5. Biggest changes vs previous saved month (hidden for All Time) */}
       {selectedMonth !== 'ALL' && prevMonthKey && (

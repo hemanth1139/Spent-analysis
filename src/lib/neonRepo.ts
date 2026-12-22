@@ -85,6 +85,8 @@ interface DbImportHistoryRow {
 interface DbExtraPayload {
   investments?: InvestmentHolding[];
   hiddenCategoryIds?: string[];
+  excludeFromSpendCategoryIds?: string[];
+  includeWealthInSpent?: boolean;
 }
 
 interface DbSettingsRow {
@@ -221,6 +223,11 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
   const hiddenSet = new Set(
     Array.isArray(rawExtra?.hiddenCategoryIds) ? rawExtra.hiddenCategoryIds : []
   );
+  const exclSpendSet = new Set(
+    Array.isArray(rawExtra?.excludeFromSpendCategoryIds)
+      ? rawExtra.excludeFromSpendCategoryIds
+      : []
+  );
 
   const categories: CategoryDef[] =
     rawCats.length > 0
@@ -230,6 +237,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
           color: c.color,
           isSystem: c.is_system || c.name === UNCATEGORIZED_CATEGORY,
           hidden: hiddenSet.has(c.id),
+          excludeFromSpend: exclSpendSet.has(c.id) || undefined,
         }))
       : DEFAULT_CATEGORIES;
 
@@ -269,6 +277,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
     dismissedMatchPairs: Array.isArray(settingsRow?.dismissed_match_pairs)
       ? settingsRow.dismissed_match_pairs
       : [],
+    includeWealthInSpent: rawExtra?.includeWealthInSpent === true,
   };
 
   const csvPresets: CsvColumnMappingPreset[] = Array.isArray(settingsRow?.csv_presets)

@@ -152,7 +152,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden w-[224px] shrink-0 border-r border-[#E2E8F0] bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:block dark:border-[#2A3346] dark:bg-[#181F2E]">
+      <aside className="hidden w-[220px] shrink-0 border-r border-[#E2E8F0] bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:block dark:border-[#2A3346] dark:bg-[#181F2E]">
         {navContent}
       </aside>
 
@@ -162,7 +162,7 @@ export function Sidebar({
             className="animate-fade-in fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] dark:bg-black/60"
             onClick={onCloseMobile}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-[224px] border-r border-[#E2E8F0] bg-white shadow-xl dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <aside className="fixed inset-y-0 left-0 z-50 w-[220px] border-r border-[#E2E8F0] bg-white shadow-xl dark:border-[#2A3346] dark:bg-[#181F2E]">
             {navContent}
           </aside>
         </div>
