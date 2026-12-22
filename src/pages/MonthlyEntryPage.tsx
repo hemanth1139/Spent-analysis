@@ -14,20 +14,16 @@ interface MonthlyEntryPageProps {
   ) => void;
 }
 
-function buildAmountsForMonth(
+function getSavedAmountsForMonth(
   monthKey: string,
   transactions: Transaction[]
-): Record<string, string> {
-  const sums = new Map<string, number>();
+): Record<string, number> {
+  const sums: Record<string, number> = {};
   for (const tx of transactions) {
     if (tx.monthKey !== monthKey) continue;
-    sums.set(tx.category, (sums.get(tx.category) ?? 0) + tx.amount);
+    sums[tx.category] = (sums[tx.category] ?? 0) + tx.amount;
   }
-  const result: Record<string, string> = {};
-  for (const [cat, amt] of sums.entries()) {
-    if (amt > 0) result[cat] = String(amt);
-  }
-  return result;
+  return sums;
 }
 
 export function MonthlyEntryPage({
@@ -41,9 +37,8 @@ export function MonthlyEntryPage({
     initialMonth && /^\d{4}-\d{2}$/.test(initialMonth) ? initialMonth : currentMonth;
 
   const [monthKey, setMonthKey] = useState<string>(startMonth);
-  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    buildAmountsForMonth(startMonth, transactions)
-  );
+  // Inputs always start empty so user enters only new amounts to add
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
 
   const savedMonths = useMemo(() => {
     const set = new Set<string>();
@@ -53,32 +48,51 @@ export function MonthlyEntryPage({
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions]);
 
-  // Show visible categories + any hidden category that already has an amount in this month
+  const savedAmounts = useMemo(
+    () => getSavedAmountsForMonth(monthKey, transactions),
+    [monthKey, transactions]
+  );
+
+  // Show visible categories + any hidden category that already has a saved amount in this month
   const displayCategories = useMemo(
     () =>
       categories.filter((c) => {
         if (c.name === INCOME_CATEGORY) return false;
         if (!c.hidden) return true;
-        const val = Number(amounts[c.name]);
-        return Number.isFinite(val) && val > 0;
+        return (savedAmounts[c.name] ?? 0) > 0;
       }),
-    [categories, amounts]
+    [categories, savedAmounts]
   );
 
-  const { totalSpent, totalReceived, leftOver } = useMemo(() => {
-    let spent = 0;
+  const {
+    addingSpent,
+    addingReceived,
+    newTotalSpent,
+    newTotalReceived,
+    newLeftOver,
+  } = useMemo(() => {
+    let addSpent = 0;
+    let totalSpent = 0;
     for (const cat of displayCategories) {
+      const existing = savedAmounts[cat.name] ?? 0;
       const val = Number(amounts[cat.name]);
-      if (Number.isFinite(val) && val > 0) spent += val;
+      const add = Number.isFinite(val) && val > 0 ? val : 0;
+      addSpent += add;
+      totalSpent += existing + add;
     }
-    const rec = Number(amounts[INCOME_CATEGORY]);
-    const received = Number.isFinite(rec) && rec > 0 ? rec : 0;
+    const existingRec = savedAmounts[INCOME_CATEGORY] ?? 0;
+    const recVal = Number(amounts[INCOME_CATEGORY]);
+    const addRec = Number.isFinite(recVal) && recVal > 0 ? recVal : 0;
+    const totalRec = existingRec + addRec;
+
     return {
-      totalSpent: spent,
-      totalReceived: received,
-      leftOver: received - spent,
+      addingSpent: addSpent,
+      addingReceived: addRec,
+      newTotalSpent: totalSpent,
+      newTotalReceived: totalRec,
+      newLeftOver: totalRec - totalSpent,
     };
-  }, [amounts, displayCategories]);
+  }, [amounts, displayCategories, savedAmounts]);
 
   const prevMonthKey = /^\d{4}-\d{2}$/.test(monthKey)
     ? getPreviousMonthKey(monthKey, 1)
@@ -90,12 +104,17 @@ export function MonthlyEntryPage({
 
   const handleSelectMonth = (nextMonth: string) => {
     setMonthKey(nextMonth);
-    setAmounts(buildAmountsForMonth(nextMonth, transactions));
+    setAmounts({});
   };
 
   const handleCopyFromLastMonth = () => {
     if (!prevMonthKey) return;
-    setAmounts(buildAmountsForMonth(prevMonthKey, transactions));
+    const prevSaved = getSavedAmountsForMonth(prevMonthKey, transactions);
+    const copied: Record<string, string> = {};
+    for (const [cat, amt] of Object.entries(prevSaved)) {
+      if (amt > 0) copied[cat] = String(amt);
+    }
+    setAmounts(copied);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -103,20 +122,40 @@ export function MonthlyEntryPage({
     if (!/^\d{4}-\d{2}$/.test(monthKey)) return;
 
     const entries: Array<{ category: string; amount: number; type: 'DR' | 'CR' }> = [];
-    const rec = Number(amounts[INCOME_CATEGORY]);
-    if (Number.isFinite(rec) && rec > 0) {
-      entries.push({ category: INCOME_CATEGORY, amount: rec, type: 'CR' });
+
+    const existingRec = savedAmounts[INCOME_CATEGORY] ?? 0;
+    const recVal = Number(amounts[INCOME_CATEGORY]);
+    const addRec = Number.isFinite(recVal) && recVal > 0 ? recVal : 0;
+    const combinedRec = existingRec + addRec;
+    if (combinedRec > 0) {
+      entries.push({ category: INCOME_CATEGORY, amount: combinedRec, type: 'CR' });
     }
+
+    const handledCats = new Set<string>([INCOME_CATEGORY]);
     for (const cat of categories) {
       if (cat.name === INCOME_CATEGORY) continue;
+      handledCats.add(cat.name);
+      const existing = savedAmounts[cat.name] ?? 0;
       const val = Number(amounts[cat.name]);
-      if (Number.isFinite(val) && val > 0) {
-        entries.push({ category: cat.name, amount: val, type: 'DR' });
+      const add = Number.isFinite(val) && val > 0 ? val : 0;
+      const combined = existing + add;
+      if (combined > 0) {
+        entries.push({ category: cat.name, amount: combined, type: 'DR' });
       }
     }
 
+    // Preserve any saved categories not currently in categories list
+    for (const [catName, existing] of Object.entries(savedAmounts)) {
+      if (!handledCats.has(catName) && existing > 0) {
+        entries.push({ category: catName, amount: existing, type: 'DR' });
+      }
+    }
+
+    setAmounts({});
     onSaveMonth(monthKey, entries);
   };
+
+  const savedIncome = savedAmounts[INCOME_CATEGORY] ?? 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
@@ -128,7 +167,7 @@ export function MonthlyEntryPage({
               Monthly Entry
             </h2>
             <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-              Enter your total received and spent in each category for the month
+              Enter new amounts below — they will be added to this month&apos;s totals
             </p>
           </div>
 
@@ -160,9 +199,16 @@ export function MonthlyEntryPage({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#047857] dark:text-emerald-400">
-              Money received (₹)
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="text-xs font-medium text-[#047857] dark:text-emerald-400">
+                Add money received (₹)
+              </label>
+              {savedIncome > 0 && (
+                <span className="tabular-nums text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                  Saved: {formatINR(savedIncome, { noDecimals: true })}
+                </span>
+              )}
+            </div>
             <input
               type="number"
               inputMode="decimal"
@@ -210,59 +256,78 @@ export function MonthlyEntryPage({
         className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]"
       >
         <h3 className="mb-3 text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Spending by category
+          Add spending by category
         </h3>
 
         <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
-          {displayCategories.map((cat) => (
-            <div
-              key={cat.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <span className="truncate text-xs font-medium text-[#0F172A] sm:text-sm dark:text-slate-100">
-                  {cat.name}
-                </span>
-              </div>
+          {displayCategories.map((cat) => {
+            const saved = savedAmounts[cat.name] ?? 0;
+            return (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-3 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                    <span className="truncate text-xs font-medium text-[#0F172A] sm:text-sm dark:text-slate-100">
+                      {cat.name}
+                    </span>
+                  </div>
+                  {saved > 0 && (
+                    <p className="tabular-nums mt-0.5 pl-5 text-[11px] text-[#64748B] dark:text-slate-400">
+                      Saved: {formatINR(saved, { noDecimals: true })}
+                    </p>
+                  )}
+                </div>
 
-              <div className="relative w-36 shrink-0 sm:w-44">
-                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#64748B]">
-                  ₹
-                </span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  placeholder="0"
-                  aria-label={`Amount spent in ${cat.name}`}
-                  value={amounts[cat.name] ?? ''}
-                  onChange={(e) =>
-                    setAmounts((prev) => ({
-                      ...prev,
-                      [cat.name]: e.target.value,
-                    }))
-                  }
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 pr-3 pl-7 text-right text-sm font-semibold text-[#0F172A] outline-none focus:border-[#6D28D9] focus:bg-white dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6] dark:focus:bg-[#181F2E]"
-                />
+                <div className="relative w-36 shrink-0 sm:w-44">
+                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#64748B]">
+                    +₹
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    placeholder="0"
+                    aria-label={`Add amount spent in ${cat.name}`}
+                    value={amounts[cat.name] ?? ''}
+                    onChange={(e) =>
+                      setAmounts((prev) => ({
+                        ...prev,
+                        [cat.name]: e.target.value,
+                      }))
+                    }
+                    className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 pr-3 pl-8 text-right text-sm font-semibold text-[#0F172A] outline-none focus:border-[#6D28D9] focus:bg-white dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6] dark:focus:bg-[#181F2E]"
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Live Summary + Save */}
         <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#2A3346] dark:bg-[#0F1420]">
+          {(addingSpent > 0 || addingReceived > 0) && (
+            <p className="tabular-nums mb-3 text-xs font-medium text-[#6D28D9] dark:text-[#8B5CF6]">
+              Adding now: +{formatINR(addingSpent, { noDecimals: true })} spent
+              {addingReceived > 0
+                ? ` · +${formatINR(addingReceived, { noDecimals: true })} received`
+                : ''}
+            </p>
+          )}
+
           <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
             <div>
               <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                Total spent
+                Month spent
               </p>
               <p className="tabular-nums mt-0.5 text-sm font-bold text-[#0F172A] sm:text-base dark:text-slate-100">
-                {formatINR(totalSpent, { noDecimals: true })}
+                {formatINR(newTotalSpent, { noDecimals: true })}
               </p>
             </div>
             <div>
@@ -270,23 +335,23 @@ export function MonthlyEntryPage({
                 Received
               </p>
               <p className="tabular-nums mt-0.5 text-sm font-bold text-[#047857] sm:text-base dark:text-emerald-400">
-                {formatINR(totalReceived, { noDecimals: true })}
+                {formatINR(newTotalReceived, { noDecimals: true })}
               </p>
             </div>
             <div>
               <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                {leftOver >= 0 ? 'Left over' : 'Status'}
+                {newLeftOver >= 0 ? 'Left over' : 'Status'}
               </p>
               <p
                 className={`tabular-nums mt-0.5 text-sm font-bold sm:text-base ${
-                  leftOver >= 0
+                  newLeftOver >= 0
                     ? 'text-[#047857] dark:text-emerald-400'
                     : 'text-[#B91C1C] dark:text-red-400'
                 }`}
               >
-                {leftOver >= 0
-                  ? formatINR(leftOver, { noDecimals: true })
-                  : `Overspent by ${formatINR(Math.abs(leftOver), { noDecimals: true })}`}
+                {newLeftOver >= 0
+                  ? formatINR(newLeftOver, { noDecimals: true })
+                  : `Overspent by ${formatINR(Math.abs(newLeftOver), { noDecimals: true })}`}
               </p>
             </div>
           </div>
@@ -296,7 +361,7 @@ export function MonthlyEntryPage({
             className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
           >
             <Check className="h-4 w-4" />
-            Save {formatMonthLabel(monthKey)}
+            Add &amp; Save {formatMonthLabel(monthKey)}
           </button>
         </div>
       </form>
