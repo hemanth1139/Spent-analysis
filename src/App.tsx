@@ -870,7 +870,7 @@ export function App({ cloudSession }: AppProps = {}) {
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-24 sm:p-6 md:pb-8">
+        <main className="w-full flex-1 p-4 pb-24 sm:p-6 md:pb-8">
           {activePage === 'home' && (
             <HomePage
               transactions={transactions}

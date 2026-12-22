@@ -58,8 +58,8 @@ const TABS: Array<{
 
 const ALLOCATION_META: Record<InvestmentKind, { label: string; color: string }> = {
   stock: { label: 'Stocks', color: '#B8860B' },
-  mutual_fund: { label: 'Mutual Funds', color: '#047857' },
-  lic: { label: 'LIC', color: '#D97706' },
+  mutual_fund: { label: 'Mutual Funds', color: '#3E7C4F' },
+  lic: { label: 'LIC', color: '#8A6D1F' },
 };
 
 export function InvestmentsPage({
@@ -168,7 +168,7 @@ export function InvestmentsPage({
     [...(item.contributions ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

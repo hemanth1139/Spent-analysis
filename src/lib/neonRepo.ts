@@ -3,6 +3,7 @@ import {
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
   UNCATEGORIZED_CATEGORY,
+  migrateCategoryColors,
 } from '../data/defaults';
 import type {
   AppSettings,
@@ -160,7 +161,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
       : []
   );
 
-  const categories: CategoryDef[] =
+  const { categories } = migrateCategoryColors(
     rawCats.length > 0
       ? rawCats.map((c) => ({
           id: c.id,
@@ -170,7 +171,8 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
           hidden: hiddenSet.has(c.id),
           excludeFromSpend: exclSpendSet.has(c.id) || undefined,
         }))
-      : DEFAULT_CATEGORIES;
+      : DEFAULT_CATEGORIES
+  );
 
   const investments: InvestmentHolding[] = Array.isArray(rawExtra?.investments)
     ? rawExtra.investments

@@ -99,7 +99,7 @@ export function SettingsPage({
   const spendingCategories = categories.filter((c) => c.name !== INCOME_CATEGORY);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       {/* Top row: Appearance + Data Backup & Safety */}
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         {/* Appearance */}

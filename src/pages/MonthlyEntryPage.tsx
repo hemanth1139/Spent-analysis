@@ -257,7 +257,7 @@ export function MonthlyEntryPage({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       {/* Month Picker + Saved Month Pills */}
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

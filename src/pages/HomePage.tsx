@@ -383,8 +383,8 @@ export function HomePage({
   }
 
   const spentColor = isDark ? '#E7C86A' : '#B8860B';
-  const receivedColor = isDark ? '#34D399' : '#047857';
-  const axisTickColor = isDark ? '#94A3B8' : '#64748B';
+  const receivedColor = isDark ? '#7A7264' : '#3F3A33';
+  const axisTickColor = isDark ? '#A8A29E' : '#78716C';
   const gridColor = isDark ? '#2B261C' : '#E2E8F0';
 
   return (

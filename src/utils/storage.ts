@@ -3,6 +3,7 @@ import {
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
   UNCATEGORIZED_CATEGORY,
+  migrateCategoryColors,
 } from '../data/defaults';
 import type {
   AppBackupData,
@@ -77,22 +78,26 @@ export function saveTransactions(transactions: Transaction[]): void {
 
 export function loadCategories(): CategoryDef[] {
   const data = safeRead<CategoryDef[] | null>(KEYS.CATEGORIES, null);
+  let result: CategoryDef[];
   if (!Array.isArray(data) || data.length === 0) {
-    return DEFAULT_CATEGORIES;
+    result = DEFAULT_CATEGORIES;
+  } else {
+    const hasUncategorized = data.some((c) => c.name === UNCATEGORIZED_CATEGORY);
+    result = hasUncategorized
+      ? data
+      : [
+          ...data,
+          {
+            id: 'cat-uncategorized',
+            name: UNCATEGORIZED_CATEGORY,
+            color: '#8f8574',
+            isSystem: true,
+          },
+        ];
   }
-  const hasUncategorized = data.some((c) => c.name === UNCATEGORIZED_CATEGORY);
-  if (!hasUncategorized) {
-    return [
-      ...data,
-      {
-        id: 'cat-uncategorized',
-        name: UNCATEGORIZED_CATEGORY,
-        color: '#94a3b8',
-        isSystem: true,
-      },
-    ];
-  }
-  return data;
+  const { categories, changed } = migrateCategoryColors(result);
+  if (changed) safeWrite(KEYS.CATEGORIES, categories);
+  return categories;
 }
 
 export function saveCategories(categories: CategoryDef[]): void {
