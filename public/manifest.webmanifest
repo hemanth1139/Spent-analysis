@@ -1,12 +1,12 @@
 {
-  "name": "Kotak Ledger — Personal Finance",
-  "short_name": "Kotak Ledger",
+  "name": "RupeeLog — Personal Finance",
+  "short_name": "RupeeLog",
   "description": "Local-first personal expense tracker for Kotak 811 and bank CSV exports.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#2563EB",
+  "background_color": "#0B0B0D",
+  "theme_color": "#D4AF37",
   "icons": [
     {
       "src": "/icons/icon.svg",

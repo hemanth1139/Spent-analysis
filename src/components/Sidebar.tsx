@@ -6,10 +6,10 @@ import {
   Settings,
   Sun,
   TrendingUp,
-  Wallet,
   X,
 } from 'lucide-react';
 import type { PageId, ThemePreference } from '../types';
+import { AppLogo } from './Logo';
 
 interface SidebarProps {
   activePage: PageId;
@@ -69,12 +69,10 @@ export function Sidebar({
       {/* Brand */}
       <div className="flex h-16 items-center justify-between border-b border-[#E2E8F0] px-4 dark:border-[#2A3346]">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6D28D9] text-white shadow-xs dark:bg-[#8B5CF6]">
-            <Wallet className="h-4 w-4" />
-          </div>
+          <AppLogo className="h-8 w-8 shrink-0 rounded-lg" />
           <div>
             <h1 className="text-sm font-bold tracking-tight text-[#0F172A] dark:text-white">
-              Kotak Ledger
+              RupeeLog
             </h1>
             <p className="text-[10px] font-medium text-[#64748B] dark:text-slate-400">
               Monthly Tracker

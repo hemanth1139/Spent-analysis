@@ -1,6 +1,7 @@
-import { Lock, LogIn, ShieldCheck, UserPlus, WifiOff } from 'lucide-react';
+import { LogIn, ShieldCheck, UserPlus, WifiOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { allowedEmail, getNeonClient, isNeonConfigured } from '../lib/neonClient';
+import { AppLogo } from './Logo';
 
 interface AuthGateProps {
   isOnline: boolean;
@@ -85,12 +86,10 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4 dark:bg-[#0F172A]">
       <div className="w-full max-w-sm rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#1E293B]">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB] text-white">
-            <Lock className="h-5 w-5" />
-          </div>
+          <AppLogo className="h-10 w-10 shrink-0 rounded-xl" />
           <div>
             <h1 className="text-base font-bold text-[#0F172A] dark:text-white">
-              Kotak Ledger
+              RupeeLog
             </h1>
             <p className="text-[11px] text-[#64748B] dark:text-slate-400">
               Private single-user finance tracker

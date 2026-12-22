@@ -344,12 +344,6 @@ export function HomePage({
       .sort((a, b) => b.value - a.value);
   }, [transactions, countsAsSpend, categoryColorMap]);
 
-  // Size the category label column to fit the longest name (~7px per char at 11px font)
-  const allTimeYAxisWidth = useMemo(() => {
-    const longest = allTimeCategoryData.reduce((max, r) => Math.max(max, r.name.length), 0);
-    return Math.min(200, Math.max(90, longest * 7 + 16));
-  }, [allTimeCategoryData]);
-
   const { totalInvested, licTotal } = useMemo(() => {
     let inv = 0;
     let lic = 0;
@@ -388,7 +382,6 @@ export function HomePage({
     );
   }
 
-  const violetColor = isDark ? '#8B5CF6' : '#6D28D9';
   const spentColor = isDark ? '#EF4444' : '#B91C1C';
   const receivedColor = isDark ? '#10B981' : '#047857';
   const axisTickColor = isDark ? '#94A3B8' : '#64748B';
@@ -677,31 +670,27 @@ export function HomePage({
               No spending recorded yet.
             </p>
           ) : (
-            <div
-              className="w-full"
-              style={{ height: Math.min(480, Math.max(220, allTimeCategoryData.length * 38 + 60)) }}
-            >
+            <div className="w-full" style={{ height: 300 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={allTimeCategoryData}
-                  layout="vertical"
-                  margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridColor} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
                   <XAxis
-                    type="number"
+                    dataKey="name"
+                    tick={{ fontSize: 10, fill: axisTickColor }}
+                    axisLine={{ stroke: gridColor }}
+                    tickLine={false}
+                    interval={0}
+                    angle={-35}
+                    textAnchor="end"
+                    height={60}
+                  />
+                  <YAxis
                     tickFormatter={(v: number) => formatINRShort(v)}
                     tick={{ fontSize: 11, fill: axisTickColor }}
                     axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={allTimeYAxisWidth}
-                    interval={0}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
                     tickLine={false}
                   />
                   <Tooltip
@@ -732,9 +721,8 @@ export function HomePage({
                   <Bar
                     dataKey="value"
                     name="Spent"
-                    fill={violetColor}
-                    radius={[0, 4, 4, 0]}
-                    maxBarSize={16}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
                   >
                     {allTimeCategoryData.map((row) => (
                       <Cell key={row.name} fill={row.color} />
