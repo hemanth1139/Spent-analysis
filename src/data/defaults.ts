@@ -1,18 +1,11 @@
-import type { AppSettings, CategoryDef, CategoryRule, InvestmentHolding } from '../types';
+import type { AppSettings, CategoryDef, InvestmentHolding } from '../types';
 
 export const INCOME_CATEGORY = 'Income / Credits';
 export const UNCATEGORIZED_CATEGORY = 'Other / Uncategorized';
 
-export const DEFAULT_EXCLUDED_CATEGORIES = ['Transfers', 'Investments'];
-
-export const TRANSFER_STARTER_KEYWORDS: string[] = [];
-
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   themePreference: 'system',
-  truePersonalSpending: false,
-  excludedCategories: DEFAULT_EXCLUDED_CATEGORIES,
-  dismissedMatchPairs: [],
 };
 
 export const CATEGORY_COLOR_PALETTE = [
@@ -50,8 +43,6 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
   { id: 'cat-income', name: INCOME_CATEGORY, color: '#22c55e', isSystem: true },
   { id: 'cat-other', name: UNCATEGORIZED_CATEGORY, color: '#94a3b8', isSystem: true },
 ];
-
-export const DEFAULT_RULES: CategoryRule[] = [];
 
 export const DEFAULT_INVESTMENTS: InvestmentHolding[] = [
   { id: 'stock-goldbees', name: 'GOLDBEES', kind: 'stock', amount: 1431.54 },

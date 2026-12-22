@@ -26,10 +26,7 @@ import {
 } from '../utils/neonMigration';
 import {
   loadCategories,
-  loadCsvPresets,
-  loadImportHistory,
-  loadPendingImport,
-  loadRules,
+  loadInvestments,
   loadSettings,
   loadTransactions,
 } from '../utils/storage';
@@ -45,11 +42,8 @@ function readLocalSnapshot(): LocalSnapshot {
   return {
     transactions: loadTransactions(),
     categories: loadCategories(),
-    rules: loadRules(),
-    importHistory: loadImportHistory(),
+    investments: loadInvestments(),
     settings: loadSettings(),
-    pendingImport: loadPendingImport(),
-    csvPresets: loadCsvPresets(),
   };
 }
 
@@ -559,26 +553,6 @@ export function CloudAppShell() {
                       {localMetrics.categoriesCount}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[11px] text-[#64748B] dark:text-slate-400">Rules</div>
-                    <div className="mt-0.5 font-semibold tabular-nums text-[#0F172A] dark:text-white">
-                      {localMetrics.rulesCount}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#64748B] dark:text-slate-400">Import History</div>
-                    <div className="mt-0.5 font-semibold tabular-nums text-[#0F172A] dark:text-white">
-                      {localMetrics.historyCount}
-                    </div>
-                  </div>
-                  <div className="col-span-2 sm:col-span-3">
-                    <div className="text-[11px] text-[#64748B] dark:text-slate-400">
-                      Pending Import Review:{' '}
-                      <span className="font-semibold text-[#0F172A] dark:text-white">
-                        {localMetrics.hasPendingImport ? 'Yes (will be preserved)' : 'None'}
-                      </span>
-                    </div>
-                  </div>
                 </div>
               </>
             )}
@@ -655,33 +629,6 @@ export function CloudAppShell() {
                         </td>
                         <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
                           {migrationVerification.remote.categoriesCount}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="px-3 py-2 text-[#475569] dark:text-slate-300">Rules</td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.local.rulesCount}
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.remote.rulesCount}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="px-3 py-2 text-[#475569] dark:text-slate-300">Import history</td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.local.historyCount}
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.remote.historyCount}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="px-3 py-2 text-[#475569] dark:text-slate-300">Pending import</td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.local.hasPendingImport ? 'Yes' : 'No'}
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium text-[#0F172A] dark:text-white">
-                          {migrationVerification.remote.hasPendingImport ? 'Yes' : 'No'}
                         </td>
                       </tr>
                     </tbody>

@@ -35,15 +35,9 @@ export function buildDemoTransactions(): Transaction[] {
       id: `monthly|${monthKey}|Income / Credits`,
       date: `${monthKey}-01`,
       monthKey,
-      description: 'Monthly entry',
-      merchant: 'Income / Credits',
-      refNo: '',
       amount: income,
       type: 'CR',
       category: 'Income / Credits',
-      source: 'manual',
-      paymentMode: 'Other Bank',
-      manualCategory: true,
       createdAt: nowIso,
     });
 
@@ -54,15 +48,9 @@ export function buildDemoTransactions(): Transaction[] {
         id: `monthly|${monthKey}|${category}`,
         date: `${monthKey}-01`,
         monthKey,
-        description: 'Monthly entry',
-        merchant: category,
-        refNo: '',
         amount: Math.abs(amount),
         type: 'DR',
         category,
-        source: 'manual',
-        paymentMode: 'Other Bank',
-        manualCategory: true,
         createdAt: nowIso,
       });
     }

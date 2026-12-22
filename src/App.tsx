@@ -293,15 +293,9 @@ export function App({ cloudSession }: AppProps = {}) {
         id: `monthly|${monthKey}|${entry.category}`,
         date: `${monthKey}-01`,
         monthKey,
-        description: 'Monthly entry',
-        merchant: entry.category,
-        refNo: '',
         amount: entry.amount,
         type: entry.type,
         category: entry.category,
-        source: 'manual',
-        paymentMode: 'Other Bank',
-        manualCategory: true,
         createdAt: nowIso,
       }));
 
@@ -461,15 +455,9 @@ export function App({ cloudSession }: AppProps = {}) {
         id: txId,
         date: `${monthKey}-01`,
         monthKey,
-        description: 'Monthly entry',
-        merchant: investCatName,
-        refNo: '',
         amount: (existing?.amount ?? 0) + amount,
         type: 'DR',
         category: investCatName,
-        source: 'manual',
-        paymentMode: 'Other Bank',
-        manualCategory: true,
         createdAt: existing?.createdAt ?? nowIso,
       };
       setTransactions((prev) => [
@@ -532,7 +520,6 @@ export function App({ cloudSession }: AppProps = {}) {
         const updated: Transaction = {
           ...tx,
           category: trimmed,
-          merchant: trimmed,
         };
         updatedTxs.push(updated);
         return updated;
@@ -628,7 +615,7 @@ export function App({ cloudSession }: AppProps = {}) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `kotak-ledger-export-${exportedAt.slice(0, 10)}.json`;
+    link.download = `rupeelog-export-${exportedAt.slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -689,7 +676,7 @@ export function App({ cloudSession }: AppProps = {}) {
     const dateStamp = new Date().toISOString().slice(0, 10);
     downloadFile(
       rows.join('\n'),
-      `kotak-ledger-monthly-summary-${dateStamp}.csv`,
+      `rupeelog-monthly-summary-${dateStamp}.csv`,
       'text/csv;charset=utf-8;'
     );
     addToast('Summary exported', 'Downloaded monthly summary CSV.');

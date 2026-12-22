@@ -1,21 +1,15 @@
 import type {
   AppSettings,
   CategoryDef,
-  CategoryRule,
-  CsvColumnMappingPreset,
-  ImportLogEntry,
-  PendingImportState,
+  InvestmentHolding,
   Transaction,
 } from '../types';
 
 export interface LocalSnapshot {
   transactions: Transaction[];
   categories: CategoryDef[];
-  rules: CategoryRule[];
-  importHistory: ImportLogEntry[];
+  investments: InvestmentHolding[];
   settings: AppSettings;
-  pendingImport: PendingImportState | null;
-  csvPresets: CsvColumnMappingPreset[];
 }
 
 export interface SnapshotMetrics {
@@ -23,9 +17,6 @@ export interface SnapshotMetrics {
   debitTotal: number;
   creditTotal: number;
   categoriesCount: number;
-  rulesCount: number;
-  historyCount: number;
-  hasPendingImport: boolean;
 }
 
 export interface MigrationVerification {
@@ -38,9 +29,6 @@ export interface MigrationVerification {
 export function computeSnapshotMetrics(data: {
   transactions: Transaction[];
   categories: CategoryDef[];
-  rules: CategoryRule[];
-  importHistory: ImportLogEntry[];
-  pendingImport: PendingImportState | null;
 }): SnapshotMetrics {
   let debitTotal = 0;
   let creditTotal = 0;
@@ -53,9 +41,6 @@ export function computeSnapshotMetrics(data: {
     debitTotal: Number(debitTotal.toFixed(2)),
     creditTotal: Number(creditTotal.toFixed(2)),
     categoriesCount: data.categories.length,
-    rulesCount: data.rules.length,
-    historyCount: data.importHistory.length,
-    hasPendingImport: Boolean(data.pendingImport),
   };
 }
 
@@ -91,19 +76,6 @@ export function verifyMigrationMetrics(
       `Categories mismatch: local ${local.categoriesCount}, Neon ${remote.categoriesCount}.`
     );
   }
-  if (remote.rulesCount < local.rulesCount) {
-    issues.push(
-      `Rules mismatch: local ${local.rulesCount}, Neon ${remote.rulesCount}.`
-    );
-  }
-  if (remote.historyCount < local.historyCount) {
-    issues.push(
-      `Import history mismatch: local ${local.historyCount}, Neon ${remote.historyCount}.`
-    );
-  }
-  if (local.hasPendingImport && !remote.hasPendingImport) {
-    issues.push('Unfinished import review was not found in Neon.');
-  }
 
   return {
     ok: issues.length === 0,
@@ -116,18 +88,9 @@ export function verifyMigrationMetrics(
 export function hasLocalDataToMigrate(): boolean {
   try {
     const rawTx = localStorage.getItem('kotak-ledger-transactions');
-    const rawHist = localStorage.getItem('kotak-ledger-import-history');
-    const rawPending = localStorage.getItem('kotak-ledger-pending-import');
-    if (rawPending && rawPending !== 'null') return true;
-    if (rawTx) {
-      const txs = JSON.parse(rawTx);
-      if (Array.isArray(txs) && txs.length > 0) return true;
-    }
-    if (rawHist) {
-      const hist = JSON.parse(rawHist);
-      if (Array.isArray(hist) && hist.length > 0) return true;
-    }
-    return false;
+    if (!rawTx) return false;
+    const txs = JSON.parse(rawTx);
+    return Array.isArray(txs) && txs.length > 0;
   } catch {
     return false;
   }
@@ -140,12 +103,16 @@ export function hasLocalDataToMigrate(): boolean {
 export function clearMigratedLocalData(): void {
   const keysToRemove = [
     'kotak-ledger-transactions',
-    'kotak-ledger-rules',
     'kotak-ledger-categories',
+    'kotak-ledger-settings',
+    'kotak-ledger-investments-v1',
+    // Legacy keys from the old CSV-import feature
+    'kotak-ledger-rules',
     'kotak-ledger-import-history',
     'kotak-ledger-pending-import',
     'kotak-ledger-csv-presets',
-    'kotak-ledger-settings',
+    'kotak-ledger-transfers-migration-v1',
+    'kotak-ledger-ids-v2-migration-v1',
   ];
   for (const key of keysToRemove) {
     try {

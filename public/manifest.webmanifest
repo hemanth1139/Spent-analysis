@@ -1,7 +1,7 @@
 {
   "name": "RupeeLog — Personal Finance",
   "short_name": "RupeeLog",
-  "description": "Local-first personal expense tracker for Kotak 811 and bank CSV exports.",
+  "description": "Personal expense and investment tracker with monthly entries.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Kotak Ledger — Neon Postgres Schema (Neon Auth + Neon Data API + Strict RLS)
+-- RupeeLog — Neon Postgres Schema (Neon Auth + Neon Data API + Strict RLS)
 -- =============================================================================
 -- Run this in the Neon Console -> SQL Editor after enabling:
 --   1. Neon Auth (Managed Better Auth)
@@ -7,7 +7,10 @@
 --
 -- Security notes:
 --   - Every table uses Row Level Security (RLS) scoped to (select auth.user_id()).
---   - No raw CSV files or bank connection strings are stored.
+--   - All entries are manual monthly totals; no bank CSV import is used.
+--   - The rules, import_history, and pending_imports tables are legacy and unused
+--     by the current app; the settings.csv_presets JSONB column stores extra app
+--     payload (investments, hidden/excluded category ids, wealth toggle).
 --   - Unique constraint on (user_id, id) prevents duplicate transactions.
 --   - After creating your single account, run the optional owner-only
 --     RESTRICTIVE policy block at the bottom for defense-in-depth lockdown.
