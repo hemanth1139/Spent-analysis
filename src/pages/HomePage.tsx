@@ -5,11 +5,12 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Flame,
   GitCompareArrows,
   Minus,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -198,19 +199,6 @@ export function HomePage({
   onOpenMonthlyEntry,
   onOpenInvestments,
 }: HomePageProps) {
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobileViewport(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
     categories.forEach((c) => map.set(c.name, c.color));
@@ -317,7 +305,6 @@ export function HomePage({
 
   const [otherExpanded, setOtherExpanded] = useState(false);
 
-  const trendLimit = isMobileViewport ? 6 : 12;
   const hasMultipleMonths = availableMonths.length >= 2;
 
   // 2. Bars: Spent vs Received by month
@@ -340,9 +327,8 @@ export function HomePage({
         spent: Math.round(vals.spent),
         received: Math.round(vals.received),
         leftOver: Math.round(vals.received - vals.spent),
-      }))
-      .slice(-trendLimit);
-  }, [transactions, trendLimit, countsAsSpend]);
+      }));
+  }, [transactions, countsAsSpend]);
 
   // Biggest changes vs previous saved month (hidden for All Time)
   const biggestChanges = useMemo(() => {
@@ -385,6 +371,56 @@ export function HomePage({
 
     return rows;
   }, [prevMonthKey, selectedMonth, transactions, categoryColorMap, countsAsSpend]);
+
+  // Top 5 biggest single-month spikes per category (month-over-month % jump)
+  const biggestSpikes = useMemo(() => {
+    if (availableMonths.length < 2) return [];
+    const orderedMonths = [...availableMonths].sort((a, b) => a.localeCompare(b));
+
+    // category -> monthKey -> total spend
+    const byCat = new Map<string, Map<string, number>>();
+    for (const tx of transactions) {
+      if (!countsAsSpend(tx)) continue;
+      let m = byCat.get(tx.category);
+      if (!m) {
+        m = new Map();
+        byCat.set(tx.category, m);
+      }
+      m.set(tx.monthKey, (m.get(tx.monthKey) ?? 0) + tx.amount);
+    }
+
+    const spikes: Array<{
+      name: string;
+      color: string;
+      fromMonth: string;
+      toMonth: string;
+      prev: number;
+      curr: number;
+      diff: number;
+      pct: number;
+    }> = [];
+
+    for (const [name, monthMap] of byCat) {
+      for (let i = 1; i < orderedMonths.length; i++) {
+        const prev = monthMap.get(orderedMonths[i - 1]) ?? 0;
+        const curr = monthMap.get(orderedMonths[i]) ?? 0;
+        if (prev <= 0 || curr <= prev) continue;
+        const diff = curr - prev;
+        spikes.push({
+          name,
+          color: categoryColorMap.get(name) ?? '#6D28D9',
+          fromMonth: orderedMonths[i - 1],
+          toMonth: orderedMonths[i],
+          prev,
+          curr,
+          diff,
+          pct: (diff / prev) * 100,
+        });
+      }
+    }
+
+    return spikes.sort((a, b) => b.pct - a.pct).slice(0, 5);
+  }, [transactions, availableMonths, countsAsSpend, categoryColorMap]);
 
   // 6. Month-vs-month category comparison
   const [compareMonthA, setCompareMonthA] = useState<string>('');
@@ -745,7 +781,7 @@ export function HomePage({
             </h2>
             {hasMultipleMonths && (
               <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-                Last {trendLimit} months
+                All months
               </span>
             )}
           </div>
@@ -914,6 +950,56 @@ export function HomePage({
               </ResponsiveContainer>
             </div>
           )}
+        </section>
+      )}
+
+      {/* Top 5 biggest single-month spikes */}
+      {biggestSpikes.length > 0 && (
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Flame className="h-4 w-4 text-[#DC2626] dark:text-red-400" />
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Biggest monthly spikes
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+              Top 5 category jumps vs previous month
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {biggestSpikes.map((row) => (
+              <div
+                key={`${row.name}-${row.toMonth}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 dark:border-[#2A3346] dark:bg-[#0F1420]"
+              >
+                <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: row.color }}
+                    />
+                    <span className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
+                      {row.name}
+                    </span>
+                  </div>
+                  <p className="tabular-nums mt-0.5 pl-4.5 text-[10px] text-[#64748B] dark:text-slate-400">
+                    {formatMonthShort(row.fromMonth)} → {formatMonthShort(row.toMonth)}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="tabular-nums inline-flex items-center gap-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400">
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    +{formatINR(row.diff, { noDecimals: true })}
+                  </p>
+                  <p className="tabular-nums text-[10px] font-medium text-[#64748B] dark:text-slate-400">
+                    +{Math.round(row.pct)}%
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
