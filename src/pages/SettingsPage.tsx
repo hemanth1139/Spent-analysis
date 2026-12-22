@@ -7,23 +7,18 @@ import {
   FileSpreadsheet,
   FileUp,
   HandCoins,
-  Monitor,
-  Moon,
   Plus,
   RotateCcw,
   Sparkles,
-  Sun,
   Tag,
   X,
 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CATEGORY_COLOR_PALETTE, INCOME_CATEGORY } from '../data/defaults';
-import type { AppBackupData, CategoryDef, ThemePreference } from '../types';
+import type { AppBackupData, CategoryDef } from '../types';
 
 interface SettingsPageProps {
   categories: CategoryDef[];
-  themePreference: ThemePreference;
-  onChangeThemePreference: (pref: ThemePreference) => void;
   onAddCategory: (name: string, color?: string) => void;
   onRenameCategory: (categoryId: string, newName: string) => void;
   onToggleHideCategory: (categoryId: string) => void;
@@ -39,8 +34,6 @@ interface SettingsPageProps {
 
 export function SettingsPage({
   categories,
-  themePreference,
-  onChangeThemePreference,
   onAddCategory,
   onRenameCategory,
   onToggleHideCategory,
@@ -100,43 +93,8 @@ export function SettingsPage({
 
   return (
     <div className="w-full space-y-4 sm:space-y-6">
-      {/* Top row: Appearance + Data Backup & Safety */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-        {/* Appearance */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-            Appearance
-          </h2>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'system', label: 'System', icon: Monitor },
-                { id: 'light', label: 'Light', icon: Sun },
-                { id: 'dark', label: 'Dark', icon: Moon },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const active = themePreference === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChangeThemePreference(opt.id)}
-                  className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'border-[#C9A22E] bg-[#F5ECD2] text-[#8A6D1F] dark:border-[#E7C86A] dark:bg-[#E7C86A]/15 dark:text-[#E7C86A]'
-                      : 'border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] dark:border-[#2B261C] dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Data Backup & Safety */}
+      {/* Data Backup & Safety */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6">
         <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
           <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
             Data backup &amp; safety

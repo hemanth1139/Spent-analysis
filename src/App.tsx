@@ -1,8 +1,8 @@
-import { LogOut, Menu, PencilLine } from 'lucide-react';
+import { LogOut, PencilLine } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ConfirmModal } from './components/ConfirmModal';
-import { Sidebar } from './components/Sidebar';
+import { AppLogo } from './components/Logo';
 import { ToastContainer } from './components/ToastContainer';
 import {
   CATEGORY_COLOR_PALETTE,
@@ -30,7 +30,6 @@ import type {
   InvestmentHolding,
   InvestmentKind,
   PageId,
-  ThemePreference,
   ToastMessage,
   Transaction,
   TransactionType,
@@ -50,19 +49,12 @@ import {
   saveTransactions,
 } from './utils/storage';
 
-const PAGE_TITLES: Record<PageId, string> = {
-  home: 'Home',
-  monthly: 'Monthly Entry',
-  investments: 'Investments',
-  settings: 'Settings',
-};
-
-const THEME_CYCLE_ORDER: ThemePreference[] = ['system', 'light', 'dark'];
-
-function getSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
+const NAV_LINKS: Array<{ id: PageId; label: string }> = [
+  { id: 'home', label: 'Home' },
+  { id: 'monthly', label: 'Entry' },
+  { id: 'investments', label: 'Invest' },
+  { id: 'settings', label: 'Settings' },
+];
 
 export interface CloudSessionProps {
   userId: string;
@@ -96,7 +88,6 @@ export function App({ cloudSession }: AppProps = {}) {
   );
 
   const [activePage, setActivePage] = useState<PageId>('home');
-  const [tabletMenuOpen, setTabletMenuOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -139,7 +130,6 @@ export function App({ cloudSession }: AppProps = {}) {
         );
         if (!ok) return;
       }
-      setTabletMenuOpen(false);
       setActivePage(page);
     },
     [activePage, monthlyDirty]
@@ -226,28 +216,12 @@ export function App({ cloudSession }: AppProps = {}) {
     if (!isCloud) saveSettings(settings);
   }, [settings, isCloud]);
 
-  // Theme resolution
-  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemTheme);
+  // Theme is locked to dark — the app only ships the black & gold look.
+  const isDark = true;
+
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) =>
-      setSystemTheme(e.matches ? 'dark' : 'light');
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    document.documentElement.classList.add('dark');
   }, []);
-
-  const themePreference: ThemePreference =
-    settings.themePreference ?? settings.theme ?? 'system';
-  const isDark =
-    themePreference === 'dark' ||
-    (themePreference === 'system' && systemTheme === 'dark');
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) root.classList.add('dark');
-    else root.classList.remove('dark');
-  }, [isDark]);
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -256,27 +230,6 @@ export function App({ cloudSession }: AppProps = {}) {
     });
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions]);
-
-  const handleChangeThemePreference = useCallback(
-    (pref: ThemePreference) => {
-      const resolvedTheme: 'light' | 'dark' =
-        pref === 'system' ? getSystemTheme() : pref;
-      const nextSettings: AppSettings = {
-        ...settings,
-        themePreference: pref,
-        theme: resolvedTheme,
-      };
-      setSettings(nextSettings);
-      saveExtraToCloud(nextSettings, investments, categories);
-    },
-    [settings, investments, categories, saveExtraToCloud]
-  );
-
-  const handleCycleTheme = useCallback(() => {
-    const idx = THEME_CYCLE_ORDER.indexOf(themePreference);
-    const nextPref = THEME_CYCLE_ORDER[(idx + 1) % THEME_CYCLE_ORDER.length];
-    handleChangeThemePreference(nextPref);
-  }, [themePreference, handleChangeThemePreference]);
 
   // Save one month's category totals (one record per category per month)
   const handleSaveMonth = useCallback(
@@ -794,80 +747,90 @@ export function App({ cloudSession }: AppProps = {}) {
   }, [cloudSession, runCloudSync, addToast]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0C0B09] dark:text-slate-100">
-      <Sidebar
-        activePage={activePage}
-        onNavigate={navigate}
-        mobileOpen={tabletMenuOpen}
-        onCloseMobile={() => setTabletMenuOpen(false)}
-        monthCount={availableMonths.length}
-        themePreference={themePreference}
-        isDark={isDark}
-        onCycleTheme={handleCycleTheme}
-      />
-
-      <div className="flex min-h-screen flex-col lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-[#2B261C] dark:bg-[#0C0B09]/90">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setTabletMenuOpen(true)}
-              className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A] md:inline-flex lg:hidden dark:text-slate-400 dark:hover:bg-[#16140F] dark:hover:text-white"
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <h1 className="truncate text-[15px] font-semibold tracking-tight text-[#0F172A] sm:text-base dark:text-white">
-              {PAGE_TITLES[activePage]}
-            </h1>
-          </div>
-
-          {activePage === 'home' && (
-            <div className="flex shrink-0 items-center gap-2">
-              <select
-                aria-label="Select month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="h-9 max-w-[7.5rem] rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs font-semibold text-[#0F172A] outline-none transition focus:border-[#C9A22E] sm:max-w-none sm:px-2.5 dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-100 dark:focus:border-[#E7C86A]"
-              >
-                <option value="ALL">All Time</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setActivePage('monthly')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
-              >
-                <PencilLine className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Edit month</span>
-                <span className="sm:hidden">Edit</span>
-              </button>
-            </div>
-          )}
-
-          {cloudSession && (
-            <div className="flex items-center gap-2">
-              <span
-                title={cloudSession.email}
-                className="hidden max-w-[180px] truncate rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] sm:inline-block dark:bg-[#16140F] dark:text-slate-300"
-              >
-                {cloudSession.email}
+    <div className="min-h-screen bg-[#0C0B09] text-slate-100">
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-20 border-b border-[#2B261C] bg-[#0C0B09]/90 backdrop-blur-md">
+          <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+            <div className="flex items-center gap-2.5">
+              <AppLogo className="h-8 w-8 shrink-0 rounded-lg" />
+              <span className="text-sm font-bold tracking-tight text-white">
+                RupeeLog
               </span>
-              <button
-                type="button"
-                onClick={() => void cloudSession.onSignOut()}
-                aria-label="Sign out"
-                title="Sign out"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] shadow-2xs transition hover:bg-[#F8FAFC] hover:text-[#0F172A] md:h-9 md:w-9 md:min-h-0 md:min-w-0 dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-300 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
             </div>
-          )}
+
+            <nav
+              className="ml-2 hidden items-center gap-1 md:flex"
+              aria-label="Main navigation"
+            >
+              {NAV_LINKS.map((link) => {
+                const isActive = activePage === link.id;
+                return (
+                  <button
+                    key={link.id}
+                    type="button"
+                    onClick={() => navigate(link.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`rounded-lg px-3 py-1.5 text-[13px] transition ${
+                      isActive
+                        ? 'bg-[#E7C86A]/15 font-semibold text-[#E7C86A]'
+                        : 'font-medium text-slate-400 hover:bg-[#2B261C]/50 hover:text-slate-100'
+                    }`}
+                  >
+                    {link.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="ml-auto flex items-center gap-2">
+              {activePage === 'home' && (
+                <>
+                  <select
+                    aria-label="Select month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="h-9 max-w-[7.5rem] rounded-lg border border-[#2B261C] bg-[#16140F] px-2 text-xs font-semibold text-slate-100 outline-none transition focus:border-[#E7C86A] sm:max-w-none sm:px-2.5"
+                  >
+                    <option value="ALL">All Time</option>
+                    {availableMonths.map((m) => (
+                      <option key={m} value={m}>
+                        {formatMonthLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => navigate('monthly')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E7C86A] px-3 text-xs font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#F0D78C]"
+                  >
+                    <PencilLine className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Edit month</span>
+                    <span className="sm:hidden">Edit</span>
+                  </button>
+                </>
+              )}
+
+              {cloudSession && (
+                <>
+                  <span
+                    title={cloudSession.email}
+                    className="hidden max-w-[180px] truncate rounded-full bg-[#16140F] px-2.5 py-1 text-[11px] font-medium text-slate-300 sm:inline-block"
+                  >
+                    {cloudSession.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void cloudSession.onSignOut()}
+                    aria-label="Sign out"
+                    title="Sign out"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#2B261C] bg-[#16140F] text-slate-300 transition hover:bg-[#2B261C]/60 hover:text-white md:h-9 md:w-9 md:min-h-0 md:min-w-0"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </header>
 
         <main className="w-full flex-1 p-4 pb-24 sm:p-6 md:pb-8">
@@ -920,8 +883,6 @@ export function App({ cloudSession }: AppProps = {}) {
           {activePage === 'settings' && (
             <SettingsPage
               categories={categories}
-              themePreference={themePreference}
-              onChangeThemePreference={handleChangeThemePreference}
               onAddCategory={handleAddCategory}
               onRenameCategory={handleRenameCategory}
               onToggleHideCategory={handleToggleHideCategory}
