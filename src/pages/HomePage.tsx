@@ -90,11 +90,13 @@ export interface HomePageProps {
   excludedCategories: string[];
   isDark: boolean;
   isLoading?: boolean;
+  unassignedInvestmentsCount?: number;
   manualMatches: ManualMatchCandidate[];
   onDismissMatch: (pairKey: string) => void;
   onDeleteManualTx: (tx: Transaction) => void;
   onOpenCategoryTransactions: (category: string, month: string) => void;
   onOpenUncategorized: (month: string) => void;
+  onOpenInvestments?: () => void;
   onOpenUpload: () => void;
   onOpenAdd: () => void;
 }
@@ -235,11 +237,13 @@ export function HomePage({
   excludedCategories,
   isDark,
   isLoading = false,
+  unassignedInvestmentsCount = 0,
   manualMatches,
   onDismissMatch,
   onDeleteManualTx,
   onOpenCategoryTransactions,
   onOpenUncategorized,
+  onOpenInvestments,
   onOpenUpload,
 }: HomePageProps) {
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -658,16 +662,30 @@ export function HomePage({
           )}
         </div>
 
-        {uncategorizedCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onOpenUncategorized(selectedMonth)}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-semibold text-[#B45309] transition hover:brightness-95 sm:min-h-9 dark:bg-amber-900/40 dark:text-amber-300"
-          >
-            <span className="tabular-nums">{uncategorizedCount}</span> uncategorised
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {unassignedInvestmentsCount > 0 && onOpenInvestments && (
+            <button
+              type="button"
+              onClick={onOpenInvestments}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#3B82F6] transition hover:bg-blue-100 sm:min-h-9 dark:bg-[#3B82F6]/15 dark:text-blue-400 dark:hover:bg-[#3B82F6]/25"
+            >
+              <span className="tabular-nums">{unassignedInvestmentsCount}</span>{' '}
+              {unassignedInvestmentsCount === 1 ? 'investment to assign' : 'investments to assign'}
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {uncategorizedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onOpenUncategorized(selectedMonth)}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-semibold text-[#B45309] transition hover:brightness-95 sm:min-h-9 dark:bg-amber-900/40 dark:text-amber-300"
+            >
+              <span className="tabular-nums">{uncategorizedCount}</span> uncategorised
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 2 & 3. Four summary tiles: Spent (largest + comparison), Received, Left over, Upcoming bills */}

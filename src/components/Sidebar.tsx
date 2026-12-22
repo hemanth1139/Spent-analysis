@@ -5,6 +5,7 @@ import {
   Moon,
   Settings,
   Sun,
+  TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   uncategorizedCount: number;
+  unassignedInvestmentsCount?: number;
   transactionCount: number;
   themePreference: ThemePreference;
   isDark: boolean;
@@ -29,6 +31,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
+  { id: 'investments', label: 'Investments', icon: TrendingUp },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -44,6 +47,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   uncategorizedCount,
+  unassignedInvestmentsCount = 0,
   transactionCount,
   themePreference,
   isDark,
@@ -120,6 +124,11 @@ export function Sidebar({
               {item.id === 'transactions' && uncategorizedCount > 0 && (
                 <span className="tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FEF3C7] px-1.5 text-[10px] font-semibold text-[#B45309] dark:bg-amber-900/50 dark:text-amber-300">
                   {uncategorizedCount}
+                </span>
+              )}
+              {item.id === 'investments' && unassignedInvestmentsCount > 0 && (
+                <span className="tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1.5 text-[10px] font-semibold text-[#3B82F6] dark:bg-[#3B82F6]/20 dark:text-blue-300">
+                  {unassignedInvestmentsCount}
                 </span>
               )}
             </button>

@@ -107,7 +107,7 @@ export interface AppBackupData {
   settings?: Partial<AppSettings>;
 }
 
-export type PageId = 'home' | 'transactions' | 'settings';
+export type PageId = 'home' | 'transactions' | 'investments' | 'settings';
 
 export interface ToastMessage {
   id: string;

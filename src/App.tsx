@@ -32,7 +32,17 @@ import {
   upsertRemoteTransactions,
   type RemoteUserData,
 } from './lib/neonRepo';
+import {
+  DEFAULT_INVESTMENT_HOLDINGS,
+  isUnassignedInvestmentTransaction,
+  loadCustomInvestmentHoldings,
+  saveCustomInvestmentHoldings,
+  withTransactionHoldingTag,
+  type InvestmentHolding,
+  type InvestmentKind,
+} from './data/investments';
 import { HomePage } from './pages/HomePage';
+import { InvestmentsPage } from './pages/InvestmentsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import type {
@@ -80,6 +90,7 @@ import {
 const PAGE_TITLES: Record<PageId, string> = {
   home: 'Home',
   transactions: 'Transactions',
+  investments: 'Investments',
   settings: 'Settings',
 };
 
@@ -333,8 +344,22 @@ export function App({ cloudSession }: AppProps = {}) {
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions]);
 
+  const [customHoldings, setCustomHoldings] = useState<InvestmentHolding[]>(() =>
+    loadCustomInvestmentHoldings()
+  );
+
+  const investmentHoldings = useMemo(
+    () => [...DEFAULT_INVESTMENT_HOLDINGS, ...customHoldings],
+    [customHoldings]
+  );
+
   const uncategorizedCount = useMemo(
     () => transactions.filter((tx) => tx.category === UNCATEGORIZED_CATEGORY).length,
+    [transactions]
+  );
+
+  const unassignedInvestmentsCount = useMemo(
+    () => transactions.filter(isUnassignedInvestmentTransaction).length,
     [transactions]
   );
 
@@ -1102,6 +1127,47 @@ export function App({ cloudSession }: AppProps = {}) {
     [transactions, cloudSession, runCloudSync, addToast]
   );
 
+  const handleAssignInvestment = useCallback(
+    (targetTx: Transaction, holdingId: string | null) => {
+      const updatedTx: Transaction = {
+        ...targetTx,
+        tags: withTransactionHoldingTag(targetTx.tags, holdingId),
+      };
+      setTransactions((prev) =>
+        prev.map((tx) => (tx.id === targetTx.id ? updatedTx : tx))
+      );
+      if (cloudSession) {
+        runCloudSync(
+          () => upsertRemoteTransactions(cloudSession.userId, [updatedTx]),
+          'Failed to save investment assignment'
+        );
+      }
+      const holdingName =
+        investmentHoldings.find((h) => h.id === holdingId)?.name ?? 'Starting total';
+      addToast('Investment updated', `Linked to ${holdingName}.`);
+    },
+    [cloudSession, runCloudSync, investmentHoldings, addToast]
+  );
+
+  const handleAddInvestmentHolding = useCallback(
+    (name: string, kind: InvestmentKind, initialInvested: number) => {
+      const newHolding: InvestmentHolding = {
+        id: generateId(kind === 'stock' ? 'stock' : 'mf'),
+        name,
+        kind,
+        initialInvested,
+        isCustom: true,
+      };
+      setCustomHoldings((prev) => {
+        const next = [...prev, newHolding];
+        saveCustomInvestmentHoldings(next);
+        return next;
+      });
+      addToast('Holding added', `${name} added to your portfolio.`);
+    },
+    [addToast]
+  );
+
   const handleConfirmDeleteTransaction = useCallback(() => {
     if (!deleteTargetTx) return;
     const txId = deleteTargetTx.id;
@@ -1470,6 +1536,7 @@ export function App({ cloudSession }: AppProps = {}) {
         mobileOpen={tabletMenuOpen}
         onCloseMobile={() => setTabletMenuOpen(false)}
         uncategorizedCount={uncategorizedCount}
+        unassignedInvestmentsCount={unassignedInvestmentsCount}
         transactionCount={transactions.length}
         themePreference={themePreference}
         isDark={isDark}
@@ -1568,13 +1635,24 @@ export function App({ cloudSession }: AppProps = {}) {
               onChangeMonth={setSelectedMonth}
               excludedCategories={settings.excludedCategories}
               isDark={isDark}
+              unassignedInvestmentsCount={unassignedInvestmentsCount}
               manualMatches={manualMatches}
               onDismissMatch={handleDismissMatch}
               onDeleteManualTx={(tx) => setDeleteTargetTx(tx)}
               onOpenCategoryTransactions={handleOpenCategoryTransactions}
               onOpenUncategorized={(month) => handleJumpToUncategorized(month)}
+              onOpenInvestments={() => setActivePage('investments')}
               onOpenUpload={handleOpenUploadModal}
               onOpenAdd={handleOpenAddModal}
+            />
+          )}
+
+          {activePage === 'investments' && (
+            <InvestmentsPage
+              transactions={transactions}
+              holdings={investmentHoldings}
+              onAssignTransaction={handleAssignInvestment}
+              onAddHolding={handleAddInvestmentHolding}
             />
           )}
 
@@ -1645,6 +1723,7 @@ export function App({ cloudSession }: AppProps = {}) {
         onNavigate={setActivePage}
         onOpenAddModal={handleOpenAddModal}
         uncategorizedCount={uncategorizedCount}
+        unassignedInvestmentsCount={unassignedInvestmentsCount}
       />
 
       {/* CSV Upload Modal (Kotak 811 & Other Bank CSV) */}
