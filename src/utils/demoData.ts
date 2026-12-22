@@ -5,18 +5,34 @@ const DEMO_MONTHS = ['2026-10', '2026-11', '2026-12'];
 
 // [category, amount] spending totals per month (index aligns with DEMO_MONTHS)
 const DEMO_SPENDING: Array<[string, number[]]> = [
-  ['Groceries & Essentials', [8200, 8600, 9100]],
+  ['Groceries', [8200, 8600, 9100]],
   ['Food & Dining', [5400, 6100, 5800]],
-  ['Travel', [0, 12500, 3200]],
-  ['Shopping & Electronics', [7800, 2400, 11500]],
-  ['Health & Medical', [1500, 2200, 900]],
-  ['Mobile & Recharge', [999, 999, 999]],
-  ['Govt & Bills', [4200, 4300, 4400]],
-  ['Entertainment & Movies', [1800, 2400, 1500]],
+  ['Transportation & Travel', [0, 12500, 3200]],
+  ['Online Shopping', [7800, 2400, 11500]],
+  ['Pharmacy & Healthcare', [1500, 2200, 900]],
+  ['Mobile & Internet', [999, 999, 999]],
+  ['Other Bills', [4200, 4300, 4400]],
+  ['Entertainment & Subscriptions', [1800, 2400, 1500]],
   ['Family & Friends', [5000, 3500, 6000]],
-  ['Insurance & LIC', [0, 0, 21232]],
+  ['Insurance', [0, 0, 21232]],
   ['Investments', [15000, 0, 8000]],
   ['Other / Uncategorized', [600, 350, 800]],
+];
+
+// Sample ledger transactions (individual entries with descriptions)
+const DEMO_LEDGER: Array<{
+  date: string;
+  amount: number;
+  type: 'DR' | 'CR';
+  category: string;
+  description: string;
+}> = [
+  { date: '2026-10-05', amount: 640, type: 'DR', category: 'Food & Dining', description: 'Swiggy order — dinner' },
+  { date: '2026-10-12', amount: 15000, type: 'CR', category: 'Freelancing', description: 'Upwork project payout' },
+  { date: '2026-11-03', amount: 240, type: 'CR', category: 'Cashback Earned', description: 'Amazon Pay cashback' },
+  { date: '2026-11-20', amount: 3200, type: 'DR', category: 'Online Shopping', description: 'Amazon — headphones' },
+  { date: '2026-12-02', amount: 2000, type: 'CR', category: 'Pocket Money', description: 'Monthly pocket money' },
+  { date: '2026-12-15', amount: 850, type: 'DR', category: 'Pharmacy & Healthcare', description: 'Apollo Pharmacy — medicines' },
 ];
 
 const DEMO_INCOME = [85000, 88000, 92000];
@@ -32,12 +48,12 @@ export function buildDemoTransactions(): Transaction[] {
   DEMO_MONTHS.forEach((monthKey, mi) => {
     const income = DEMO_INCOME[mi];
     txs.push({
-      id: `monthly|${monthKey}|Income / Credits`,
+      id: `monthly|${monthKey}|Other Income`,
       date: `${monthKey}-01`,
       monthKey,
       amount: income,
       type: 'CR',
-      category: 'Income / Credits',
+      category: 'Other Income',
       createdAt: nowIso,
     });
 
@@ -55,6 +71,20 @@ export function buildDemoTransactions(): Transaction[] {
       });
     }
   });
+
+  for (const [i, entry] of DEMO_LEDGER.entries()) {
+    txs.push({
+      id: `tx|demo-${i}`,
+      date: entry.date,
+      monthKey: entry.date.slice(0, 7),
+      amount: entry.amount,
+      type: entry.type,
+      category: entry.category,
+      description: entry.description,
+      entryKind: 'ledger',
+      createdAt: nowIso,
+    });
+  }
 
   return txs;
 }

@@ -1,4 +1,10 @@
-import { CalendarPlus, Home, Settings, TrendingUp } from 'lucide-react';
+import {
+  CalendarPlus,
+  Home,
+  ListOrdered,
+  Settings,
+  TrendingUp,
+} from 'lucide-react';
 import type { PageId } from '../types';
 
 interface BottomNavProps {
@@ -9,6 +15,7 @@ interface BottomNavProps {
 const MOBILE_TABS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'monthly', label: 'Entry', icon: CalendarPlus },
+  { id: 'transactions', label: 'Ledger', icon: ListOrdered },
   { id: 'investments', label: 'Invest', icon: TrendingUp },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -20,7 +27,7 @@ export function BottomNav({ activePage, onNavigate }: BottomNavProps) {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md md:hidden dark:border-[#2B261C] dark:bg-[#16140F]/95"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <div className="grid h-16 grid-cols-4">
+      <div className="grid h-16 grid-cols-5">
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activePage === tab.id;

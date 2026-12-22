@@ -20,7 +20,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { INCOME_CATEGORY } from '../data/defaults';
+import { CASHBACK_CATEGORY, INCOME_CATEGORY } from '../data/defaults';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { CategoryDef, InvestmentHolding, Transaction } from '../types';
 import {
@@ -28,7 +28,6 @@ import {
   formatINRShort,
   formatMonthLabel,
   formatMonthShort,
-  getTodayISO,
 } from '../utils/format';
 
 export interface HomePageProps {
@@ -45,7 +44,7 @@ export interface HomePageProps {
   onOpenInvestments: () => void;
 }
 
-const WEALTH_SPEND_CATEGORIES = new Set(['Investments', 'Insurance & LIC']);
+const WEALTH_SPEND_CATEGORIES = new Set(['Investments', 'Insurance']);
 
 interface TrendDatum {
   monthKey: string;
@@ -232,31 +231,26 @@ export function HomePage({
     return total;
   }, [monthTxs, countsAsSpend]);
 
-  const viewMonthKey =
-    selectedMonth === 'ALL' ? getTodayISO().slice(0, 7) : selectedMonth;
-
-  const { overallSpent, overallReceived, monthSpent, monthReceived } =
-    useMemo(() => {
-      let oS = 0;
-      let oR = 0;
-      let mS = 0;
-      let mR = 0;
-      for (const tx of transactions) {
-        if (countsAsSpend(tx)) {
-          oS += tx.amount;
-          if (tx.monthKey === viewMonthKey) mS += tx.amount;
-        } else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
-          oR += tx.amount;
-          if (tx.monthKey === viewMonthKey) mR += tx.amount;
-        }
+  // Dashboard metrics for the selected scope (month or All Time)
+  const { totalIncome, totalExpenses, cashback, availableBalance } = useMemo(() => {
+    let income = 0;
+    let expenses = 0;
+    let cb = 0;
+    for (const tx of monthTxs) {
+      if (countsAsSpend(tx)) {
+        expenses += tx.amount;
+      } else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
+        income += tx.amount;
+        if (tx.category === CASHBACK_CATEGORY) cb += tx.amount;
       }
-      return {
-        overallSpent: oS,
-        overallReceived: oR,
-        monthSpent: mS,
-        monthReceived: mR,
-      };
-    }, [transactions, countsAsSpend, viewMonthKey]);
+    }
+    return {
+      totalIncome: income,
+      totalExpenses: expenses,
+      cashback: cb,
+      availableBalance: income - expenses,
+    };
+  }, [monthTxs, countsAsSpend]);
 
   // 1. Donut data: Top 5 categories + "Other" (excludes wealth categories when toggle is off)
   const { donutSlices, otherItems } = useMemo(() => {
@@ -430,62 +424,61 @@ export function HomePage({
         </button>
       </div>
 
-      {/* Summary Tiles: overall + selected-month + invested */}
+      {/* Summary Tiles: Income / Expenses / Cashback / Balance + Invested */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Overall Spent
-          </p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
-            {formatINR(overallSpent, { noDecimals: true })}
+        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-400">Total Income</p>
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#7FB08A] sm:text-2xl">
+            {formatINR(totalIncome, { noDecimals: true })}
           </p>
         </div>
 
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Overall Received
-          </p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
-            {formatINR(overallReceived, { noDecimals: true })}
+        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-400">Total Expenses</p>
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-slate-100 sm:text-2xl">
+            {formatINR(totalExpenses, { noDecimals: true })}
           </p>
         </div>
 
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <p className="truncate text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Spent · {formatMonthShort(viewMonthKey)}
-          </p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
-            {formatINR(monthSpent, { noDecimals: true })}
+        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-400">Cashback</p>
+          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#E7C86A] sm:text-2xl">
+            {formatINR(cashback, { noDecimals: true })}
           </p>
         </div>
 
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <p className="truncate text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Received · {formatMonthShort(viewMonthKey)}
-          </p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
-            {formatINR(monthReceived, { noDecimals: true })}
+        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-400">Available Balance</p>
+          <p
+            className={`tabular-nums mt-1.5 text-lg font-bold tracking-tight sm:text-2xl ${
+              availableBalance >= 0 ? 'text-[#7FB08A]' : 'text-red-400'
+            }`}
+          >
+            {formatINR(Math.abs(availableBalance), { noDecimals: true })}
+            {availableBalance < 0 && (
+              <span className="ml-1 text-[11px] font-semibold">deficit</span>
+            )}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenInvestments}
-          className="col-span-2 flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#C9A22E] sm:p-5 lg:col-span-1 dark:border-[#2B261C] dark:bg-[#16140F] dark:hover:border-[#E7C86A]"
+          className="col-span-2 flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#2B261C] bg-[#16140F] p-4 text-left transition hover:border-[#E7C86A] sm:p-5 lg:col-span-1"
         >
           <div className="flex w-full items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-              <TrendingUp className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
+              <TrendingUp className="h-3.5 w-3.5 text-[#E7C86A]" />
               Invested
             </span>
-            <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" />
+            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           </div>
           <div className="mt-1.5">
-            <p className="tabular-nums text-lg font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+            <p className="tabular-nums text-lg font-bold tracking-tight text-slate-100 sm:text-2xl">
               {formatINR(totalInvested, { noDecimals: true })}
             </p>
             {licTotal > 0 && (
-              <p className="tabular-nums mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="tabular-nums mt-0.5 text-[11px] text-slate-400">
                 + {formatINR(licTotal, { noDecimals: true })} LIC paid
               </p>
             )}

@@ -8,6 +8,10 @@ export interface Transaction {
   type: TransactionType;
   category: string; // Category name
   createdAt: string;
+  /** Free-text note for ledger entries (where money came from / went). */
+  description?: string;
+  /** 'ledger' = individual transaction; monthly totals have no entryKind. */
+  entryKind?: 'ledger';
 }
 
 export interface CategoryDef {
@@ -16,6 +20,8 @@ export interface CategoryDef {
   color: string;
   isSystem?: boolean;
   hidden?: boolean;
+  /** DR = expense, CR = income. Inferred from name when absent. */
+  direction?: TransactionType;
   /** When true, DR entries in this category are excluded from "true" spending totals (e.g. cashback/refunds). */
   excludeFromSpend?: boolean;
 }
@@ -60,7 +66,12 @@ export interface AppBackupData {
   settings?: Partial<AppSettings>;
 }
 
-export type PageId = 'home' | 'monthly' | 'investments' | 'settings';
+export type PageId =
+  | 'home'
+  | 'monthly'
+  | 'transactions'
+  | 'investments'
+  | 'settings';
 
 export interface ToastMessage {
   id: string;

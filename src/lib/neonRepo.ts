@@ -3,7 +3,7 @@ import {
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
   UNCATEGORIZED_CATEGORY,
-  migrateCategoryColors,
+  ensureCategoryStructure,
 } from '../data/defaults';
 import type {
   AppSettings,
@@ -56,6 +56,9 @@ export interface DbExtraPayload {
   hiddenCategoryIds?: string[];
   excludeFromSpendCategoryIds?: string[];
   includeWealthInSpent?: boolean;
+  categoryDirections?: Record<string, TransactionType>;
+  /** One-time flag: old monthly totals were wiped when ledger mode shipped. */
+  ledgerWipeV1?: boolean;
 }
 
 interface DbSettingsRow {
@@ -75,6 +78,7 @@ export interface RemoteUserData {
   investments: InvestmentHolding[];
   localMigratedAt: string | null;
   isFirstTimeUser: boolean;
+  ledgerWipeV1: boolean;
 }
 
 function txToDbRow(userId: string, tx: Transaction): DbTransactionRow {
@@ -85,15 +89,18 @@ function txToDbRow(userId: string, tx: Transaction): DbTransactionRow {
     transaction_date: null,
     month_key: tx.monthKey,
     sl_no: null,
-    description: 'Monthly entry',
-    merchant: tx.category,
+    description:
+      tx.entryKind === 'ledger'
+        ? tx.description?.trim() || 'Manual entry'
+        : 'Monthly entry',
+    merchant: tx.description?.trim() || tx.category,
     ref_no: '',
     amount: Number(tx.amount.toFixed(2)),
     type: tx.type,
     balance: null,
     balance_type: null,
     category: tx.category,
-    source: 'manual',
+    source: tx.entryKind === 'ledger' ? 'ledger' : 'monthly',
     payment_mode: null,
     notes: null,
     tags: [],
@@ -105,6 +112,7 @@ function txToDbRow(userId: string, tx: Transaction): DbTransactionRow {
 }
 
 function dbRowToTx(row: DbTransactionRow): Transaction {
+  const isLedger = row.source === 'ledger';
   return {
     id: row.id,
     date: row.date,
@@ -113,6 +121,8 @@ function dbRowToTx(row: DbTransactionRow): Transaction {
     type: row.type,
     category: row.category,
     createdAt: row.created_at,
+    description: isLedger ? row.description || undefined : undefined,
+    entryKind: isLedger ? 'ledger' : undefined,
   };
 }
 
@@ -161,7 +171,12 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
       : []
   );
 
-  const { categories } = migrateCategoryColors(
+  const directionMap =
+    rawExtra?.categoryDirections && typeof rawExtra.categoryDirections === 'object'
+      ? rawExtra.categoryDirections
+      : {};
+
+  const categories = ensureCategoryStructure(
     rawCats.length > 0
       ? rawCats.map((c) => ({
           id: c.id,
@@ -170,6 +185,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
           isSystem: c.is_system || c.name === UNCATEGORIZED_CATEGORY,
           hidden: hiddenSet.has(c.id),
           excludeFromSpend: exclSpendSet.has(c.id) || undefined,
+          direction: directionMap[c.id],
         }))
       : DEFAULT_CATEGORIES
   );
@@ -195,6 +211,7 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
     investments,
     localMigratedAt: settingsRow?.local_migrated_at ?? null,
     isFirstTimeUser,
+    ledgerWipeV1: rawExtra?.ledgerWipeV1 === true,
   };
 }
 
@@ -222,6 +239,15 @@ export async function deleteRemoteTransaction(userId: string, txId: string): Pro
     .eq('user_id', userId)
     .eq('id', txId);
   throwIfError(error, 'Failed to delete transaction');
+}
+
+export async function deleteAllRemoteTransactions(userId: string): Promise<void> {
+  const client = getNeonClient();
+  const { error } = await client
+    .from('transactions')
+    .delete()
+    .eq('user_id', userId);
+  throwIfError(error, 'Failed to clear transactions');
 }
 
 export async function replaceRemoteCategories(

@@ -1,7 +1,13 @@
-import type { AppSettings, CategoryDef, InvestmentHolding } from '../types';
+import type {
+  AppSettings,
+  CategoryDef,
+  InvestmentHolding,
+  TransactionType,
+} from '../types';
 
 export const INCOME_CATEGORY = 'Income / Credits';
 export const UNCATEGORIZED_CATEGORY = 'Other / Uncategorized';
+export const CASHBACK_CATEGORY = 'Cashback Earned';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
@@ -27,62 +33,121 @@ export const CATEGORY_COLOR_PALETTE = [
   '#3f3a30', // onyx
 ];
 
+const EXP = (id: string, name: string, color: string): CategoryDef => ({
+  id,
+  name,
+  color,
+  direction: 'DR',
+});
+const INC = (id: string, name: string, color: string): CategoryDef => ({
+  id,
+  name,
+  color,
+  direction: 'CR',
+});
+
 export const DEFAULT_CATEGORIES: CategoryDef[] = [
-  { id: 'cat-groceries', name: 'Groceries & Essentials', color: '#b8860b' },
-  { id: 'cat-food', name: 'Food & Dining', color: '#d4af37' },
-  { id: 'cat-travel', name: 'Travel', color: '#8a6d1f' },
-  { id: 'cat-shopping', name: 'Shopping & Electronics', color: '#6e5a2e' },
-  { id: 'cat-health', name: 'Health & Medical', color: '#a08050' },
-  { id: 'cat-mobile', name: 'Mobile & Recharge', color: '#c9a86a' },
-  { id: 'cat-bills', name: 'Govt & Bills', color: '#96700f' },
-  { id: 'cat-entertainment', name: 'Entertainment & Movies', color: '#5c5346' },
-  { id: 'cat-education', name: 'Education & College', color: '#7a6a4f' },
-  { id: 'cat-family', name: 'Family & Friends', color: '#e7c86a' },
-  { id: 'cat-insurance', name: 'Insurance & LIC', color: '#6b7a3f' },
-  { id: 'cat-investments', name: 'Investments', color: '#4f6b46' },
-  { id: 'cat-income', name: INCOME_CATEGORY, color: '#3e7c4f', isSystem: true },
-  { id: 'cat-other', name: UNCATEGORIZED_CATEGORY, color: '#8f8574', isSystem: true },
+  // Expense categories
+  EXP('cat-exp-food', 'Food & Dining', '#d4af37'),
+  EXP('cat-exp-groceries', 'Groceries', '#b8860b'),
+  EXP('cat-exp-travel', 'Transportation & Travel', '#8a6d1f'),
+  EXP('cat-exp-education', 'Education & College', '#7a6a4f'),
+  EXP('cat-exp-entertainment', 'Entertainment & Subscriptions', '#5c5346'),
+  EXP('cat-exp-mobile', 'Mobile & Internet', '#c9a86a'),
+  EXP('cat-exp-pharmacy', 'Pharmacy & Healthcare', '#a08050'),
+  EXP('cat-exp-shopping', 'Online Shopping', '#6e5a2e'),
+  EXP('cat-exp-investments', 'Investments', '#4f6b46'),
+  EXP('cat-exp-personal-care', 'Personal Care', '#96700f'),
+  EXP('cat-exp-family', 'Family & Friends', '#e7c86a'),
+  EXP('cat-exp-bills', 'Other Bills', '#8f8574'),
+  EXP('cat-exp-charges', 'Service & Account Charges', '#b59a5f'),
+  EXP('cat-exp-insurance', 'Insurance', '#6b5d3f'),
+  EXP('cat-exp-misc', 'Miscellaneous', '#3f3a30'),
+  // Income categories
+  INC('cat-inc-cashback', CASHBACK_CATEGORY, '#3e7c4f'),
+  INC('cat-inc-pocket', 'Pocket Money', '#4a7c59'),
+  INC('cat-inc-scholarship', 'Scholarship', '#35705a'),
+  INC('cat-inc-freelance', 'Freelancing', '#2f5d4a'),
+  INC('cat-inc-gifts', 'Gifts Received', '#6b8f71'),
+  INC('cat-inc-other', 'Other Income', '#5c6b58'),
+  // System fallback
+  {
+    id: 'cat-other',
+    name: UNCATEGORIZED_CATEGORY,
+    color: '#8f8574',
+    isSystem: true,
+    direction: 'DR',
+  },
 ];
 
-/** Previous default colors per category id — used to migrate untouched defaults to the gold palette. */
-const LEGACY_CATEGORY_COLORS: Record<string, string> = {
-  'cat-groceries': '#10b981',
-  'cat-food': '#f97316',
-  'cat-travel': '#8b5cf6',
-  'cat-shopping': '#6366f1',
-  'cat-health': '#ec4899',
-  'cat-mobile': '#0ea5e9',
-  'cat-bills': '#f59e0b',
-  'cat-entertainment': '#e11d48',
-  'cat-education': '#06b6d4',
-  'cat-family': '#a855f7',
-  'cat-insurance': '#14b8a6',
-  'cat-investments': '#059669',
-  'cat-income': '#22c55e',
-  'cat-other': '#94a3b8',
-};
+const INCOME_CATEGORY_NAMES = new Set([
+  CASHBACK_CATEGORY,
+  'Pocket Money',
+  'Scholarship',
+  'Freelancing',
+  'Gifts Received',
+  'Other Income',
+  INCOME_CATEGORY,
+]);
 
-const NEW_COLOR_BY_ID = new Map(DEFAULT_CATEGORIES.map((c) => [c.id, c.color]));
+/** Category ids from the previous default set — dropped during structure migration. */
+const LEGACY_DEFAULT_IDS = new Set([
+  'cat-groceries',
+  'cat-food',
+  'cat-travel',
+  'cat-shopping',
+  'cat-health',
+  'cat-mobile',
+  'cat-bills',
+  'cat-entertainment',
+  'cat-education',
+  'cat-family',
+  'cat-insurance',
+  'cat-investments',
+  'cat-income',
+  'cat-uncategorized',
+]);
+
+/** DR for expenses, CR for income categories (explicit direction wins, else name match). */
+export function getCategoryDirection(cat: CategoryDef): TransactionType {
+  if (cat.direction) return cat.direction;
+  return INCOME_CATEGORY_NAMES.has(cat.name) ? 'CR' : 'DR';
+}
+
+export function isIncomeCategory(cat: CategoryDef): boolean {
+  return getCategoryDirection(cat) === 'CR';
+}
 
 /**
- * Recolors categories that still carry an old default color to the new gold
- * palette. Custom/user-picked colors are preserved.
+ * Migrates stored categories to the current default structure: defaults are
+ * merged with any previously saved color/hidden/exclude flags (matched by id
+ * or name), legacy default categories are dropped, and user-created custom
+ * categories are preserved.
  */
-export function migrateCategoryColors(categories: CategoryDef[]): {
-  categories: CategoryDef[];
-  changed: boolean;
-} {
-  let changed = false;
-  const next = categories.map((c) => {
-    const legacy = LEGACY_CATEGORY_COLORS[c.id];
-    const nextColor = NEW_COLOR_BY_ID.get(c.id);
-    if (legacy && nextColor && c.color.toLowerCase() === legacy.toLowerCase()) {
-      changed = true;
-      return { ...c, color: nextColor };
-    }
-    return c;
+export function ensureCategoryStructure(stored: CategoryDef[]): CategoryDef[] {
+  if (stored.length === 0) return DEFAULT_CATEGORIES;
+
+  const byId = new Map(stored.map((c) => [c.id, c]));
+  const byName = new Map(stored.map((c) => [c.name.toLowerCase(), c]));
+  const matchedStoredIds = new Set<string>();
+
+  const merged = DEFAULT_CATEGORIES.map((def) => {
+    const prev = byId.get(def.id) ?? byName.get(def.name.toLowerCase());
+    if (!prev) return def;
+    matchedStoredIds.add(prev.id);
+    return {
+      ...def,
+      color: prev.color || def.color,
+      hidden: prev.hidden,
+      excludeFromSpend: prev.excludeFromSpend,
+    };
   });
-  return { categories: next, changed };
+
+  const extras = stored.filter(
+    (c) => !matchedStoredIds.has(c.id) && !LEGACY_DEFAULT_IDS.has(c.id)
+  );
+
+  return [...merged, ...extras];
 }
 
 export const DEFAULT_INVESTMENTS: InvestmentHolding[] = [

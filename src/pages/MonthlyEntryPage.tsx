@@ -1,6 +1,6 @@
 import { Calendar, Check, Copy, Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { INCOME_CATEGORY } from '../data/defaults';
+import { getCategoryDirection } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
 import { formatINR, formatMonthLabel, getPreviousMonthKey, getTodayISO } from '../utils/format';
 
@@ -22,6 +22,7 @@ function getSavedAmountsForMonth(
   const sums: Record<string, number> = {};
   for (const tx of transactions) {
     if (tx.monthKey !== monthKey) continue;
+    if (tx.entryKind === 'ledger') continue; // ledger entries are tracked separately
     sums[tx.category] = (sums[tx.category] ?? 0) + tx.amount;
   }
   return sums;
@@ -63,15 +64,15 @@ export function MonthlyEntryPage({
   );
 
   // Show visible categories + any hidden category that already has a saved amount in this month
-  const displayCategories = useMemo(
-    () =>
-      categories.filter((c) => {
-        if (c.name === INCOME_CATEGORY) return false;
-        if (!c.hidden) return true;
-        return (savedAmounts[c.name] ?? 0) > 0;
-      }),
-    [categories, savedAmounts]
-  );
+  const { expenseCategories, incomeCategories } = useMemo(() => {
+    const visible = categories.filter(
+      (c) => !c.hidden || (savedAmounts[c.name] ?? 0) > 0
+    );
+    return {
+      expenseCategories: visible.filter((c) => getCategoryDirection(c) === 'DR'),
+      incomeCategories: visible.filter((c) => getCategoryDirection(c) === 'CR'),
+    };
+  }, [categories, savedAmounts]);
 
   // Effective new total for a category: override wins, else saved + additive input
   const effectiveTotal = (catName: string): number => {
@@ -106,14 +107,18 @@ export function MonthlyEntryPage({
   } = useMemo(() => {
     let addSpent = 0;
     let totalSpent = 0;
-    for (const cat of displayCategories) {
+    let addRec = 0;
+    let totalRec = 0;
+    for (const cat of expenseCategories) {
       const total = effectiveTotal(cat.name);
       totalSpent += total;
       addSpent += Math.max(0, total - (savedAmounts[cat.name] ?? 0));
     }
-    const savedRec = savedAmounts[INCOME_CATEGORY] ?? 0;
-    const totalRec = effectiveTotal(INCOME_CATEGORY);
-    const addRec = Math.max(0, totalRec - savedRec);
+    for (const cat of incomeCategories) {
+      const total = effectiveTotal(cat.name);
+      totalRec += total;
+      addRec += Math.max(0, total - (savedAmounts[cat.name] ?? 0));
+    }
 
     return {
       addingSpent: addSpent,
@@ -123,7 +128,7 @@ export function MonthlyEntryPage({
       newLeftOver: totalRec - totalSpent,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amounts, overrides, displayCategories, savedAmounts]);
+  }, [amounts, overrides, expenseCategories, incomeCategories, savedAmounts]);
 
   const prevMonthKey = /^\d{4}-\d{2}$/.test(monthKey)
     ? getPreviousMonthKey(monthKey, 1)
@@ -186,25 +191,32 @@ export function MonthlyEntryPage({
 
     const entries: Array<{ category: string; amount: number; type: 'DR' | 'CR' }> = [];
 
-    const combinedRec = effectiveTotal(INCOME_CATEGORY);
-    if (combinedRec > 0) {
-      entries.push({ category: INCOME_CATEGORY, amount: combinedRec, type: 'CR' });
-    }
-
-    const handledCats = new Set<string>([INCOME_CATEGORY]);
-    for (const cat of categories) {
-      if (cat.name === INCOME_CATEGORY) continue;
-      handledCats.add(cat.name);
+    const dirByName = new Map(categories.map((c) => [c.name, getCategoryDirection(c)]));
+    for (const cat of expenseCategories) {
       const combined = effectiveTotal(cat.name);
       if (combined > 0) {
         entries.push({ category: cat.name, amount: combined, type: 'DR' });
       }
     }
+    for (const cat of incomeCategories) {
+      const combined = effectiveTotal(cat.name);
+      if (combined > 0) {
+        entries.push({ category: cat.name, amount: combined, type: 'CR' });
+      }
+    }
 
-    // Preserve any saved categories not currently in categories list
+    // Preserve any saved categories not currently in the category lists
+    const handledCats = new Set<string>([
+      ...expenseCategories.map((c) => c.name),
+      ...incomeCategories.map((c) => c.name),
+    ]);
     for (const [catName, existing] of Object.entries(savedAmounts)) {
       if (!handledCats.has(catName) && existing > 0) {
-        entries.push({ category: catName, amount: existing, type: 'DR' });
+        entries.push({
+          category: catName,
+          amount: existing,
+          type: dirByName.get(catName) ?? 'DR',
+        });
       }
     }
 
@@ -213,7 +225,54 @@ export function MonthlyEntryPage({
     onSaveMonth(monthKey, entries);
   };
 
-  const savedIncome = savedAmounts[INCOME_CATEGORY] ?? 0;
+  const renderCategoryRow = (cat: CategoryDef) => {
+    const saved = savedAmounts[cat.name] ?? 0;
+    const overriding = cat.name in overrides;
+    return (
+      <div
+        key={cat.id}
+        className="flex flex-col gap-2.5 border-b border-[#F8FAFC] py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 dark:border-[#0C0B09]"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: cat.color }}
+            />
+            <span className="truncate text-xs font-medium text-[#0F172A] sm:text-sm dark:text-slate-100">
+              {cat.name}
+            </span>
+          </div>
+          {saved > 0 && (
+            <div className="tabular-nums mt-0.5 flex items-center gap-1.5 pl-5 text-[11px] text-[#64748B] dark:text-slate-400">
+              <span>
+                Saved: {formatINR(saved, { noDecimals: true })}
+                {overriding && ' → editing total'}
+              </span>
+              {!overriding && (
+                <button
+                  type="button"
+                  onClick={() => startEditTotal(cat.name)}
+                  aria-label={`Edit total for ${cat.name}`}
+                  title="Overwrite saved total"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F5ECD2] hover:text-[#8A6D1F] dark:text-slate-400 dark:hover:bg-[#E7C86A]/15 dark:hover:text-[#E7C86A]"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {renderAmountInput(
+          cat.name,
+          overriding
+            ? `Set total for ${cat.name}`
+            : `Add amount for ${cat.name}`
+        )}
+      </div>
+    );
+  };
 
   const renderAmountInput = (catName: string, ariaLabel: string) => {
     const overriding = catName in overrides;
@@ -282,7 +341,7 @@ export function MonthlyEntryPage({
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:max-w-md">
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-slate-300">
               <Calendar className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
@@ -297,30 +356,6 @@ export function MonthlyEntryPage({
             />
           </div>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label className="text-xs font-medium text-[#047857] dark:text-emerald-400">
-                Add money received (₹)
-              </label>
-              {savedIncome > 0 && (
-                <span className="tabular-nums flex items-center gap-1 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                  Saved: {formatINR(savedIncome, { noDecimals: true })}
-                  {!(INCOME_CATEGORY in overrides) && (
-                    <button
-                      type="button"
-                      onClick={() => startEditTotal(INCOME_CATEGORY)}
-                      aria-label="Edit total for money received"
-                      title="Overwrite saved total"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F5ECD2] hover:text-[#8A6D1F] dark:text-slate-400 dark:hover:bg-[#E7C86A]/15 dark:hover:text-[#E7C86A]"
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
-                  )}
-                </span>
-              )}
-            </div>
-            {renderAmountInput(INCOME_CATEGORY, 'Add or set money received')}
-          </div>
         </div>
 
         {savedMonths.length > 0 && (
@@ -352,63 +387,34 @@ export function MonthlyEntryPage({
         className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]"
       >
         <h3 className="mb-3 text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Add spending by category
+          Add monthly totals
         </h3>
         <p className="mb-3 text-[11px] text-[#64748B] dark:text-slate-400">
           Type an amount to <span className="font-semibold">add</span> to the saved
           total, or tap the pencil next to a saved amount to{' '}
-          <span className="font-semibold">overwrite</span> it directly.
+          <span className="font-semibold">overwrite</span> it directly. For
+          individual entries with dates and descriptions, use the Transactions
+          page.
         </p>
 
-        <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
-          {displayCategories.map((cat) => {
-            const saved = savedAmounts[cat.name] ?? 0;
-            const overriding = cat.name in overrides;
-            return (
-              <div
-                key={cat.id}
-                className="flex flex-col gap-2.5 border-b border-[#F8FAFC] py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 dark:border-[#0C0B09]"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                    <span className="truncate text-xs font-medium text-[#0F172A] sm:text-sm dark:text-slate-100">
-                      {cat.name}
-                    </span>
-                  </div>
-                  {saved > 0 && (
-                    <div className="tabular-nums mt-0.5 flex items-center gap-1.5 pl-5 text-[11px] text-[#64748B] dark:text-slate-400">
-                      <span>
-                        Saved: {formatINR(saved, { noDecimals: true })}
-                        {overriding && ' → editing total'}
-                      </span>
-                      {!overriding && (
-                        <button
-                          type="button"
-                          onClick={() => startEditTotal(cat.name)}
-                          aria-label={`Edit total for ${cat.name}`}
-                          title="Overwrite saved total"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F5ECD2] hover:text-[#8A6D1F] dark:text-slate-400 dark:hover:bg-[#E7C86A]/15 dark:hover:text-[#E7C86A]"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
+        <div className="space-y-5">
+          <div>
+            <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-[#8A6D1F] uppercase dark:text-[#E7C86A]">
+              Expenses
+            </h4>
+            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+              {expenseCategories.map(renderCategoryRow)}
+            </div>
+          </div>
 
-                {renderAmountInput(
-                  cat.name,
-                  overriding
-                    ? `Set total for ${cat.name}`
-                    : `Add amount spent in ${cat.name}`
-                )}
-              </div>
-            );
-          })}
+          <div>
+            <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-[#047857] uppercase dark:text-emerald-400">
+              Income
+            </h4>
+            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+              {incomeCategories.map(renderCategoryRow)}
+            </div>
+          </div>
         </div>
 
         {/* Live Summary */}

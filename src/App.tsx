@@ -1,5 +1,5 @@
 import { LogOut, PencilLine } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ConfirmModal } from './components/ConfirmModal';
 import { AppLogo } from './components/Logo';
@@ -9,9 +9,11 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
+  getCategoryDirection,
 } from './data/defaults';
 import {
   clearAllRemoteData,
+  deleteAllRemoteTransactions,
   deleteRemoteTransaction,
   replaceRemoteCategories,
   saveRemoteSettings,
@@ -22,6 +24,7 @@ import { HomePage } from './pages/HomePage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { MonthlyEntryPage } from './pages/MonthlyEntryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TransactionsPage } from './pages/TransactionsPage';
 import type {
   AppBackupData,
   AppSettings,
@@ -52,9 +55,21 @@ import {
 const NAV_LINKS: Array<{ id: PageId; label: string }> = [
   { id: 'home', label: 'Home' },
   { id: 'monthly', label: 'Entry' },
+  { id: 'transactions', label: 'Transactions' },
   { id: 'investments', label: 'Invest' },
   { id: 'settings', label: 'Settings' },
 ];
+
+const LEDGER_WIPE_KEY = 'kotak-ledger-ledger-wipe-v1';
+
+function readLedgerWipeFlag(cloudSession?: CloudSessionProps): boolean {
+  if (cloudSession) return cloudSession.initialData.ledgerWipeV1;
+  try {
+    return localStorage.getItem(LEDGER_WIPE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export interface CloudSessionProps {
   userId: string;
@@ -74,9 +89,15 @@ interface AppProps {
 export function App({ cloudSession }: AppProps = {}) {
   const isCloud = Boolean(cloudSession);
 
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    cloudSession ? cloudSession.initialData.transactions : loadTransactions()
-  );
+  const ledgerWipeDoneRef = useRef<boolean>(readLedgerWipeFlag(cloudSession));
+
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    // One-time wipe: legacy monthly totals are dropped for the ledger model.
+    if (!readLedgerWipeFlag(cloudSession)) return [];
+    return cloudSession
+      ? cloudSession.initialData.transactions
+      : loadTransactions();
+  });
   const [categories, setCategories] = useState<CategoryDef[]>(() =>
     cloudSession ? cloudSession.initialData.categories : loadCategories()
   );
@@ -180,6 +201,10 @@ export function App({ cloudSession }: AppProps = {}) {
       const excludeFromSpendCategoryIds = nextCategories
         .filter((c) => c.excludeFromSpend)
         .map((c) => c.id);
+      const categoryDirections: Record<string, TransactionType> = {};
+      for (const c of nextCategories) {
+        categoryDirections[c.id] = getCategoryDirection(c);
+      }
       runCloudSync(
         () =>
           saveRemoteSettings(
@@ -190,6 +215,8 @@ export function App({ cloudSession }: AppProps = {}) {
               hiddenCategoryIds,
               excludeFromSpendCategoryIds,
               includeWealthInSpent: nextSettings.includeWealthInSpent === true,
+              categoryDirections,
+              ledgerWipeV1: ledgerWipeDoneRef.current || undefined,
             },
             cloudSession.initialData.localMigratedAt ?? null
           ),
@@ -238,8 +265,10 @@ export function App({ cloudSession }: AppProps = {}) {
       entries: Array<{ category: string; amount: number; type: TransactionType }>
     ) => {
       const nowIso = new Date().toISOString();
+      // Only replace monthly-total rows — ledger transactions are untouched.
+      const isMonthlyTx = (tx: Transaction) => tx.id.startsWith('monthly|');
       const existingMonthIds = transactions
-        .filter((tx) => tx.monthKey === monthKey)
+        .filter((tx) => tx.monthKey === monthKey && isMonthlyTx(tx))
         .map((tx) => tx.id);
 
       const newMonthTxs: Transaction[] = entries.map((entry) => ({
@@ -256,7 +285,7 @@ export function App({ cloudSession }: AppProps = {}) {
       const removedIds = existingMonthIds.filter((id) => !newIds.has(id));
 
       setTransactions((prev) => [
-        ...prev.filter((tx) => tx.monthKey !== monthKey),
+        ...prev.filter((tx) => !(tx.monthKey === monthKey && isMonthlyTx(tx))),
         ...newMonthTxs,
       ]);
       setSelectedMonth(monthKey);
@@ -274,6 +303,83 @@ export function App({ cloudSession }: AppProps = {}) {
       }
 
       addToast('Month saved', `Saved ${entries.length} entries for ${monthKey}.`);
+    },
+    [transactions, cloudSession, runCloudSync, addToast]
+  );
+
+  // One-time wipe: clear legacy monthly totals when the ledger model shipped.
+  // Transactions were already initialized empty above when the flag is unset.
+  const wipeCheckedRef = useRef(false);
+  useEffect(() => {
+    if (wipeCheckedRef.current) return;
+    wipeCheckedRef.current = true;
+    if (ledgerWipeDoneRef.current) return;
+
+    ledgerWipeDoneRef.current = true;
+    try {
+      localStorage.setItem(LEDGER_WIPE_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+
+    if (cloudSession) {
+      const hiddenCategoryIds = categories.filter((c) => c.hidden).map((c) => c.id);
+      const excludeFromSpendCategoryIds = categories
+        .filter((c) => c.excludeFromSpend)
+        .map((c) => c.id);
+      const categoryDirections: Record<string, TransactionType> = {};
+      for (const c of categories) {
+        categoryDirections[c.id] = getCategoryDirection(c);
+      }
+      runCloudSync(async () => {
+        await deleteAllRemoteTransactions(cloudSession.userId);
+        await saveRemoteSettings(
+          cloudSession.userId,
+          settings,
+          {
+            investments,
+            hiddenCategoryIds,
+            excludeFromSpendCategoryIds,
+            includeWealthInSpent: settings.includeWealthInSpent === true,
+            categoryDirections,
+            ledgerWipeV1: true,
+          },
+          cloudSession.initialData.localMigratedAt ?? null
+        );
+      }, 'Failed to clear old monthly totals');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ledger (individual transaction) actions
+  const handleSaveTransaction = useCallback(
+    (tx: Transaction) => {
+      const isNew = !transactions.some((t) => t.id === tx.id);
+      setTransactions((prev) =>
+        isNew ? [...prev, tx] : prev.map((t) => (t.id === tx.id ? tx : t))
+      );
+      if (cloudSession) {
+        runCloudSync(
+          () => upsertRemoteTransactions(cloudSession.userId, [tx]),
+          'Failed to save transaction'
+        );
+      }
+      addToast(isNew ? 'Transaction added' : 'Transaction updated', tx.category);
+    },
+    [transactions, cloudSession, runCloudSync, addToast]
+  );
+
+  const handleDeleteTransaction = useCallback(
+    (txId: string) => {
+      const target = transactions.find((t) => t.id === txId);
+      setTransactions((prev) => prev.filter((t) => t.id !== txId));
+      if (cloudSession) {
+        runCloudSync(
+          () => deleteRemoteTransaction(cloudSession.userId, txId),
+          'Failed to delete transaction'
+        );
+      }
+      addToast('Transaction deleted', target?.description || target?.category, 'info');
     },
     [transactions, cloudSession, runCloudSync, addToast]
   );
@@ -400,7 +506,8 @@ export function App({ cloudSession }: AppProps = {}) {
     (monthKey: string, amount: number) => {
       if (!/^\d{4}-\d{2}$/.test(monthKey) || !Number.isFinite(amount) || amount <= 0) return;
       const investCatName =
-        categories.find((c) => c.id === 'cat-investments')?.name ?? 'Investments';
+        categories.find((c) => c.id === 'cat-exp-investments' || c.name === 'Investments')
+          ?.name ?? 'Investments';
       const txId = `monthly|${monthKey}|${investCatName}`;
       const existing = transactions.find((tx) => tx.id === txId);
       const nowIso = new Date().toISOString();
@@ -864,6 +971,15 @@ export function App({ cloudSession }: AppProps = {}) {
               initialMonth={selectedMonth !== 'ALL' ? selectedMonth : undefined}
               onSaveMonth={handleSaveMonth}
               onDirtyChange={setMonthlyDirty}
+            />
+          )}
+
+          {activePage === 'transactions' && (
+            <TransactionsPage
+              transactions={transactions}
+              categories={categories}
+              onSaveTransaction={handleSaveTransaction}
+              onDeleteTransaction={handleDeleteTransaction}
             />
           )}
 

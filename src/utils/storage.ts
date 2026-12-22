@@ -3,7 +3,7 @@ import {
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
   UNCATEGORIZED_CATEGORY,
-  migrateCategoryColors,
+  ensureCategoryStructure,
 } from '../data/defaults';
 import type {
   AppBackupData,
@@ -95,9 +95,11 @@ export function loadCategories(): CategoryDef[] {
           },
         ];
   }
-  const { categories, changed } = migrateCategoryColors(result);
-  if (changed) safeWrite(KEYS.CATEGORIES, categories);
-  return categories;
+  const migrated = ensureCategoryStructure(result);
+  if (JSON.stringify(migrated) !== JSON.stringify(result)) {
+    safeWrite(KEYS.CATEGORIES, migrated);
+  }
+  return migrated;
 }
 
 export function saveCategories(categories: CategoryDef[]): void {
