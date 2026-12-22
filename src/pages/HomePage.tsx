@@ -5,8 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Flame,
-  GitCompareArrows,
   Minus,
   TrendingUp,
 } from 'lucide-react';
@@ -330,137 +328,21 @@ export function HomePage({
       }));
   }, [transactions, countsAsSpend]);
 
-  // Biggest changes vs previous saved month (hidden for All Time)
-  const biggestChanges = useMemo(() => {
-    if (!prevMonthKey || selectedMonth === 'ALL') return [];
-
-    const currMap = new Map<string, number>();
-    const prevMap = new Map<string, number>();
-
+  // Spending by category across ALL recorded months (true-spend filtered)
+  const allTimeCategoryData = useMemo(() => {
+    const totals = new Map<string, number>();
     for (const tx of transactions) {
       if (!countsAsSpend(tx)) continue;
-      if (tx.monthKey === selectedMonth) {
-        currMap.set(tx.category, (currMap.get(tx.category) ?? 0) + tx.amount);
-      } else if (tx.monthKey === prevMonthKey) {
-        prevMap.set(tx.category, (prevMap.get(tx.category) ?? 0) + tx.amount);
-      }
+      totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amount);
     }
-
-    const allCats = new Set([...currMap.keys(), ...prevMap.keys()]);
-    const rows = Array.from(allCats)
-      .map((name) => {
-        const curr = currMap.get(name) ?? 0;
-        const prev = prevMap.get(name) ?? 0;
-        const diff = curr - prev;
-        const isNew = prev === 0 && curr > 0;
-        const pct = prev > 0 ? (diff / prev) * 100 : null;
-        return {
-          name,
-          color: categoryColorMap.get(name) ?? '#6D28D9',
-          curr,
-          prev,
-          diff,
-          absDiff: Math.abs(diff),
-          isNew,
-          pct,
-        };
-      })
-      .filter((r) => r.absDiff > 0)
-      .sort((a, b) => b.absDiff - a.absDiff)
-      .slice(0, 6);
-
-    return rows;
-  }, [prevMonthKey, selectedMonth, transactions, categoryColorMap, countsAsSpend]);
-
-  // Top 5 biggest single-month spikes per category (month-over-month % jump)
-  const biggestSpikes = useMemo(() => {
-    if (availableMonths.length < 2) return [];
-    const orderedMonths = [...availableMonths].sort((a, b) => a.localeCompare(b));
-
-    // category -> monthKey -> total spend
-    const byCat = new Map<string, Map<string, number>>();
-    for (const tx of transactions) {
-      if (!countsAsSpend(tx)) continue;
-      let m = byCat.get(tx.category);
-      if (!m) {
-        m = new Map();
-        byCat.set(tx.category, m);
-      }
-      m.set(tx.monthKey, (m.get(tx.monthKey) ?? 0) + tx.amount);
-    }
-
-    const spikes: Array<{
-      name: string;
-      color: string;
-      fromMonth: string;
-      toMonth: string;
-      prev: number;
-      curr: number;
-      diff: number;
-      pct: number;
-    }> = [];
-
-    for (const [name, monthMap] of byCat) {
-      for (let i = 1; i < orderedMonths.length; i++) {
-        const prev = monthMap.get(orderedMonths[i - 1]) ?? 0;
-        const curr = monthMap.get(orderedMonths[i]) ?? 0;
-        if (prev <= 0 || curr <= prev) continue;
-        const diff = curr - prev;
-        spikes.push({
-          name,
-          color: categoryColorMap.get(name) ?? '#6D28D9',
-          fromMonth: orderedMonths[i - 1],
-          toMonth: orderedMonths[i],
-          prev,
-          curr,
-          diff,
-          pct: (diff / prev) * 100,
-        });
-      }
-    }
-
-    return spikes.sort((a, b) => b.pct - a.pct).slice(0, 5);
-  }, [transactions, availableMonths, countsAsSpend, categoryColorMap]);
-
-  // 6. Month-vs-month category comparison
-  const [compareMonthA, setCompareMonthA] = useState<string>('');
-  const [compareMonthB, setCompareMonthB] = useState<string>('');
-  const compareDefaults = useMemo(() => {
-    const valid = (m: string) => availableMonths.includes(m);
-    const a =
-      compareMonthA && valid(compareMonthA)
-        ? compareMonthA
-        : selectedMonth !== 'ALL' && valid(selectedMonth)
-          ? selectedMonth
-          : availableMonths[0] ?? '';
-    const b =
-      compareMonthB && valid(compareMonthB)
-        ? compareMonthB
-        : availableMonths.find((m) => m !== a) ?? '';
-    return { a, b };
-  }, [compareMonthA, compareMonthB, availableMonths, selectedMonth]);
-
-  const comparisonData = useMemo(() => {
-    const { a, b } = compareDefaults;
-    if (!a || !b || a === b) return { rows: [] as Array<Record<string, string | number>>, labelA: a, labelB: b };
-    const totalsA = new Map<string, number>();
-    const totalsB = new Map<string, number>();
-    for (const tx of transactions) {
-      if (tx.type !== 'DR') continue;
-      if (tx.monthKey === a) totalsA.set(tx.category, (totalsA.get(tx.category) ?? 0) + tx.amount);
-      else if (tx.monthKey === b) totalsB.set(tx.category, (totalsB.get(tx.category) ?? 0) + tx.amount);
-    }
-    const names = Array.from(new Set([...totalsA.keys(), ...totalsB.keys()]))
-      .map((name) => ({
+    return Array.from(totals.entries())
+      .map(([name, value]) => ({
         name,
+        value: Math.round(value),
         color: categoryColorMap.get(name) ?? '#6D28D9',
-        a: Math.round(totalsA.get(name) ?? 0),
-        b: Math.round(totalsB.get(name) ?? 0),
       }))
-      .filter((r) => r.a > 0 || r.b > 0)
-      .sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b));
-    return { rows: names, labelA: a, labelB: b };
-  }, [compareDefaults, transactions, categoryColorMap]);
+      .sort((a, b) => b.value - a.value);
+  }, [transactions, countsAsSpend, categoryColorMap]);
 
   const { totalInvested, licTotal } = useMemo(() => {
     let inv = 0;
@@ -773,8 +655,93 @@ export function HomePage({
           )}
         </section>
 
-        {/* 2. Bars: Spent vs Received by month */}
+        {/* 2. Spending by category — all recorded months */}
         <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+              Spending by category
+            </h2>
+            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+              All months
+            </span>
+          </div>
+
+          {allTimeCategoryData.length === 0 ? (
+            <p className="py-12 text-center text-xs text-[#64748B] dark:text-slate-400">
+              No spending recorded yet.
+            </p>
+          ) : (
+            <div
+              className="w-full"
+              style={{ height: Math.min(420, Math.max(220, allTimeCategoryData.length * 34 + 60)) }}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={allTimeCategoryData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridColor} />
+                  <XAxis
+                    type="number"
+                    tickFormatter={(v: number) => formatINRShort(v)}
+                    tick={{ fontSize: 11, fill: axisTickColor }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={110}
+                    tick={{ fontSize: 11, fill: axisTickColor }}
+                    axisLine={{ stroke: gridColor }}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const row = payload[0]?.payload as
+                        | { name?: string; value?: number; color?: string }
+                        | undefined;
+                      if (!row) return null;
+                      return (
+                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: row.color }}
+                            />
+                            <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                              {row.name}
+                            </span>
+                          </div>
+                          <p className="tabular-nums mt-1 font-bold text-[#0F172A] dark:text-slate-100">
+                            {formatINR(row.value ?? 0, { noDecimals: true })}
+                          </p>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="value"
+                    name="Spent"
+                    fill={violetColor}
+                    radius={[0, 4, 4, 0]}
+                    maxBarSize={16}
+                  >
+                    {allTimeCategoryData.map((row) => (
+                      <Cell key={row.name} fill={row.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* 3. Bars: Spent vs Received by month */}
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
               Spent vs Received
@@ -833,247 +800,6 @@ export function HomePage({
             </div>
           )}
         </section>
-      </div>
-
-      {/* Month-vs-Month category comparison */}
-      {availableMonths.length >= 2 && (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <GitCompareArrows className="h-4 w-4 text-[#6D28D9] dark:text-[#8B5CF6]" />
-              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-                Compare months by category
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <select
-                aria-label="Compare month A"
-                value={compareDefaults.a}
-                onChange={(e) => setCompareMonthA(e.target.value)}
-                className="min-h-[36px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
-              >
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
-              <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                vs
-              </span>
-              <select
-                aria-label="Compare month B"
-                value={compareDefaults.b}
-                onChange={(e) => setCompareMonthB(e.target.value)}
-                className="min-h-[36px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
-              >
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {comparisonData.rows.length === 0 || comparisonData.labelA === comparisonData.labelB ? (
-            <p className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400">
-              Pick two different months to compare.
-            </p>
-          ) : (
-            <div
-              className="w-full"
-              style={{ height: Math.min(420, Math.max(220, comparisonData.rows.length * 34 + 60)) }}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={comparisonData.rows}
-                  layout="vertical"
-                  margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridColor} />
-                  <XAxis
-                    type="number"
-                    tickFormatter={(v: number) => formatINRShort(v)}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={110}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || payload.length === 0) return null;
-                      const row = payload[0]?.payload as
-                        | { name?: string; a?: number; b?: number; color?: string }
-                        | undefined;
-                      if (!row) return null;
-                      return (
-                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
-                          <p className="font-semibold text-[#0F172A] dark:text-slate-100">
-                            {row.name}
-                          </p>
-                          <p className="tabular-nums mt-1 text-[#6D28D9] dark:text-[#8B5CF6]">
-                            {formatMonthShort(comparisonData.labelA)}:{' '}
-                            {formatINR(row.a ?? 0, { noDecimals: true })}
-                          </p>
-                          <p className="tabular-nums text-[#047857] dark:text-emerald-400">
-                            {formatMonthShort(comparisonData.labelB)}:{' '}
-                            {formatINR(row.b ?? 0, { noDecimals: true })}
-                          </p>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                  <Bar
-                    dataKey="a"
-                    name={formatMonthLabel(comparisonData.labelA)}
-                    fill={violetColor}
-                    radius={[0, 4, 4, 0]}
-                    maxBarSize={14}
-                  />
-                  <Bar
-                    dataKey="b"
-                    name={formatMonthLabel(comparisonData.labelB)}
-                    fill={receivedColor}
-                    radius={[0, 4, 4, 0]}
-                    maxBarSize={14}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Top 5 biggest single-month spikes */}
-      {biggestSpikes.length > 0 && (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mb-4 flex items-baseline justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-[#DC2626] dark:text-red-400" />
-              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-                Biggest monthly spikes
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-              Top 5 category jumps vs previous month
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {biggestSpikes.map((row) => (
-              <div
-                key={`${row.name}-${row.toMonth}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 dark:border-[#2A3346] dark:bg-[#0F1420]"
-              >
-                <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: row.color }}
-                    />
-                    <span className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                      {row.name}
-                    </span>
-                  </div>
-                  <p className="tabular-nums mt-0.5 pl-4.5 text-[10px] text-[#64748B] dark:text-slate-400">
-                    {formatMonthShort(row.fromMonth)} → {formatMonthShort(row.toMonth)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="tabular-nums inline-flex items-center gap-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400">
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                    +{formatINR(row.diff, { noDecimals: true })}
-                  </p>
-                  <p className="tabular-nums text-[10px] font-medium text-[#64748B] dark:text-slate-400">
-                    +{Math.round(row.pct)}%
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 5. Biggest changes vs previous saved month (hidden for All Time) */}
-      {selectedMonth !== 'ALL' && prevMonthKey && (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mb-4 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Biggest changes
-            </h2>
-            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-              vs {formatMonthLabel(prevMonthKey)}
-            </span>
-          </div>
-
-          {biggestChanges.length === 0 ? (
-            <p className="py-4 text-center text-xs text-[#64748B] dark:text-slate-400">
-              No category changes compared with {formatMonthShort(prevMonthKey)}.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {biggestChanges.map((row) => (
-                <div
-                  key={row.name}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 dark:border-[#2A3346] dark:bg-[#0F1420]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: row.color }}
-                    />
-                    <span className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                      {row.name}
-                    </span>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {row.isNew ? (
-                      <>
-                        <span className="tabular-nums text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-                          {formatINR(row.curr, { noDecimals: true })}
-                        </span>
-                        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9] dark:bg-[#8B5CF6]/20 dark:text-[#8B5CF6]">
-                          New
-                        </span>
-                      </>
-                    ) : row.diff > 0 ? (
-                      <span className="tabular-nums inline-flex items-center gap-1 text-xs font-semibold text-[#B91C1C] dark:text-red-400">
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                        +{formatINR(row.diff, { noDecimals: true })}
-                        {row.pct !== null && (
-                          <span className="text-[10px] opacity-85">
-                            (+{Math.round(row.pct)}%)
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="tabular-nums inline-flex items-center gap-1 text-xs font-semibold text-[#047857] dark:text-emerald-400">
-                        <ArrowDownRight className="h-3.5 w-3.5" />
-                        -{formatINR(Math.abs(row.diff), { noDecimals: true })}
-                        {row.pct !== null && (
-                          <span className="text-[10px] opacity-85">
-                            ({Math.round(row.pct)}%)
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
     </div>
   );
 }
