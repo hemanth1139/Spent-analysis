@@ -50,11 +50,10 @@ export interface HomePageProps {
   onChangeMonth: (month: string) => void;
   excludedCategories: string[];
   isDark: boolean;
-  lastBackupAt?: string;
+  isLoading?: boolean;
   manualMatches: ManualMatchCandidate[];
   onDismissMatch: (pairKey: string) => void;
   onDeleteManualTx: (tx: Transaction) => void;
-  onBackupNow: () => void;
   onOpenCategoryTransactions: (category: string, month: string) => void;
   onOpenUncategorized: (month: string) => void;
   onOpenUpload: () => void;
@@ -90,7 +89,7 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
   const leftOver = datum?.leftOver ?? 0;
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-slate-700 dark:bg-[#1E293B]">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
       <p className="mb-1.5 font-semibold text-[#0F172A] dark:text-slate-100">
         {label}
       </p>
@@ -110,16 +109,16 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
                 {entry.name}
               </span>
               <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
-                {formatINR(val)}
+                {formatINR(val, { noDecimals: true })}
               </span>
             </div>
           );
         })}
 
         {datum && (
-          <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-[#E2E8F0] pt-1.5 dark:border-slate-700">
+          <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2A3346]">
             <span className="text-[#475569] dark:text-slate-300">
-              {leftOver < 0 ? 'Overspent' : 'Left over'}
+              {leftOver < 0 ? 'Overspent by' : 'Left over'}
             </span>
             <span
               className={`tabular-nums font-semibold ${
@@ -128,7 +127,10 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
                   : 'text-[#B91C1C] dark:text-red-400'
               }`}
             >
-              {formatINR(Math.abs(leftOver), { showSign: leftOver > 0 })}
+              {formatINR(Math.abs(leftOver), {
+                noDecimals: true,
+                showSign: leftOver > 0,
+              })}
             </span>
           </div>
         )}
@@ -165,6 +167,39 @@ function addDaysISO(isoDate: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+function HomeSkeleton() {
+  return (
+    <div className="animate-pulse space-y-4 sm:space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-40 rounded-xl bg-slate-200 dark:bg-[#181F2E]" />
+          <div className="h-5 w-32 rounded-lg bg-slate-200 dark:bg-[#181F2E]" />
+        </div>
+        <div className="h-9 w-28 rounded-full bg-slate-200 dark:bg-[#181F2E]" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-[1.45fr_1fr_1fr_1fr]">
+        <div className="col-span-2 h-32 rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+        <div className="h-28 rounded-xl border border-[#E2E8F0] bg-white p-5 lg:h-32 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+        <div className="h-28 rounded-xl border border-[#E2E8F0] bg-white p-5 lg:h-32 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+        <div className="col-span-2 h-28 rounded-xl border border-[#E2E8F0] bg-white p-5 sm:col-span-1 lg:h-32 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
+        <div className="space-y-4 sm:space-y-6 lg:col-span-7">
+          <div className="h-72 rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+          <div className="h-72 rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+        </div>
+        <div className="space-y-4 sm:space-y-6 lg:col-span-5">
+          <div className="h-56 rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+          <div className="h-56 rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+          <div className="h-56 rounded-xl border border-[#E2E8F0] bg-white p-6 dark:border-[#2A3346] dark:bg-[#181F2E]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HomePage({
   transactions,
   categories,
@@ -173,6 +208,7 @@ export function HomePage({
   onChangeMonth,
   excludedCategories,
   isDark,
+  isLoading = false,
   manualMatches,
   onDismissMatch,
   onDeleteManualTx,
@@ -181,7 +217,6 @@ export function HomePage({
   onOpenUpload,
 }: HomePageProps) {
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [showAllMerchants, setShowAllMerchants] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -246,7 +281,7 @@ export function HomePage({
     };
   }, [monthIncludedTxs]);
 
-  // Same-days-last-month comparison (always uses last imported/recorded date in selectedMonth; hidden for ALL)
+  // Same-days-last-month comparison (based on last imported/recorded date; hidden for All Time)
   const comparison = useMemo(() => {
     if (selectedMonth === 'ALL' || !/^\d{4}-\d{2}$/.test(selectedMonth)) {
       return null;
@@ -326,6 +361,7 @@ export function HomePage({
     const entries = Array.from(totals.entries())
       .map(([name, stats]) => {
         const color = categoryColorMap.get(name) ?? '#64748B';
+        const sharePct = spent > 0 ? Math.round((stats.amount / spent) * 100) : 0;
         let delta:
           | { kind: 'new' }
           | { kind: 'same' }
@@ -355,6 +391,7 @@ export function HomePage({
           color,
           amount: stats.amount,
           count: stats.count,
+          sharePct,
           delta,
         };
       })
@@ -362,7 +399,7 @@ export function HomePage({
 
     const maxAmount = entries[0]?.amount ?? 0;
     return { entries, maxAmount };
-  }, [monthIncludedTxs, categoryColorMap, comparison]);
+  }, [monthIncludedTxs, categoryColorMap, comparison, spent]);
 
   // Monthly trend: 6 months on mobile, 12 on laptop
   const monthlyTrendData = useMemo<TrendDatum[]>(() => {
@@ -399,12 +436,12 @@ export function HomePage({
     [monthIncludedTxs]
   );
 
-  // Top merchants (fetch full list so "See all" works cleanly)
-  const allTopMerchants = useMemo(
+  // Top merchants (top 5)
+  const topMerchants = useMemo(
     () =>
       computeTopMerchants(monthTransactionsAll, {
         excludeCategories: excludedSet,
-        limit: 50,
+        limit: 5,
       }),
     [monthTransactionsAll, excludedSet]
   );
@@ -421,7 +458,6 @@ export function HomePage({
       if (item.expectedNextDate >= anchor && item.expectedNextDate <= horizon) {
         dueSum += item.avgAmount;
       } else if (item.isOverdue && lastDataDate && item.expectedNextDate > lastDataDate) {
-        // Due after last imported statement date — still part of upcoming window
         dueSum += item.avgAmount;
       }
     }
@@ -439,28 +475,32 @@ export function HomePage({
     return `Excluding: ${excludedCategories.length} categories`;
   }, [excludedCategories]);
 
-  // Clean Empty State: only one large "Upload your first statement" button
+  if (isLoading) {
+    return <HomeSkeleton />;
+  }
+
+  // Empty state: one "Upload statement" button
   if (transactions.length === 0) {
     return (
-      <div className="mx-auto max-w-xl py-12 sm:py-20">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-[#1E293B]">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400">
+      <div className="mx-auto max-w-lg py-12 sm:py-20">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white px-6 py-12 text-center dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#3B82F6] dark:bg-[#3B82F6]/15">
             <CalendarDays className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-lg font-semibold text-[#0F172A] dark:text-slate-100">
             Welcome to Kotak Ledger
           </h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#475569] dark:text-slate-400">
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#64748B] dark:text-slate-400">
             Import your bank statement CSV to view your spending summary, categories, and monthly trends.
           </p>
-          <div className="mt-7">
+          <div className="mt-6">
             <button
               type="button"
               onClick={onOpenUpload}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-600"
             >
               <UploadCloud className="h-4 w-4" />
-              Upload your first statement
+              Upload statement
             </button>
           </div>
         </div>
@@ -475,389 +515,9 @@ export function HomePage({
     ? categoryRows.entries
     : categoryRows.entries.slice(0, 5);
 
-  const visibleMerchants = showAllMerchants
-    ? allTopMerchants
-    : allTopMerchants.slice(0, 5);
-
-  const categoriesCard = (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-[#1E293B]">
-      <div className="mb-4 flex items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-            Spending by category
-          </h2>
-          <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-            Tap a category to view its transactions
-          </p>
-        </div>
-        {comparison && (
-          <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-            vs {comparison.rangeLabel}
-          </span>
-        )}
-      </div>
-
-      {categoryRows.entries.length === 0 ? (
-        <p className="py-6 text-center text-xs text-[#64748B] dark:text-slate-400">
-          No spending recorded for this selection.
-        </p>
-      ) : (
-        <>
-          <div className="space-y-1.5">
-            {visibleCategories.map((row) => {
-              const widthPct =
-                categoryRows.maxAmount > 0
-                  ? Math.max(2, (row.amount / categoryRows.maxAmount) * 100)
-                  : 0;
-
-              return (
-                <button
-                  key={row.name}
-                  type="button"
-                  onClick={() => onOpenCategoryTransactions(row.name, selectedMonth)}
-                  className="group block w-full rounded-xl px-2.5 py-2 text-left transition hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: row.color }}
-                      />
-                      <span className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                        {row.name}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      {row.delta?.kind === 'up' && (
-                        <span className="tabular-nums inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C] dark:bg-red-950/50 dark:text-red-400">
-                          <ArrowUpRight className="h-3 w-3" />
-                          {row.delta.pct}%
-                        </span>
-                      )}
-                      {row.delta?.kind === 'down' && (
-                        <span className="tabular-nums inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-emerald-950/50 dark:text-emerald-400">
-                          <ArrowDownRight className="h-3 w-3" />
-                          {row.delta.pct}%
-                        </span>
-                      )}
-                      {row.delta?.kind === 'new' && (
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-slate-800 dark:text-slate-300">
-                          New
-                        </span>
-                      )}
-                      <span className="tabular-nums text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-                        {formatINR(row.amount)}
-                      </span>
-                      <ChevronRight className="h-3.5 w-3.5 text-[#64748B] opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-100 dark:text-slate-400" />
-                    </div>
-                  </div>
-
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F8FAFC] dark:bg-slate-800">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${widthPct}%`,
-                        backgroundColor: row.color,
-                      }}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {categoryRows.entries.length > 5 && (
-            <button
-              type="button"
-              onClick={() => setShowAllCategories((v) => !v)}
-              className="mt-3 w-full rounded-lg border border-[#E2E8F0] py-1.5 text-xs font-semibold text-[#2563EB] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-800"
-            >
-              {showAllCategories
-                ? 'Show top 5'
-                : `See all (${categoryRows.entries.length})`}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
-
-  const upcomingBillsCard = (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-700 dark:bg-[#1E293B]">
-      <div className="mb-1.5 flex items-center gap-2">
-        <Repeat className="h-4 w-4 text-[#64748B] dark:text-slate-400" />
-        <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Upcoming bills
-        </h2>
-      </div>
-      <p className="mb-3.5 text-xs font-medium text-[#475569] dark:text-slate-300">
-        <span className="tabular-nums font-semibold text-[#0F172A] dark:text-white">
-          {formatINR(dueNext30Total)}
-        </span>{' '}
-        due in the next 30 days
-      </p>
-
-      {recurringPayments.length === 0 ? (
-        <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
-          No repeating bills or subscriptions detected yet.
-        </p>
-      ) : (
-        <div className="divide-y divide-[#E2E8F0] dark:divide-slate-700/70">
-          {recurringPayments.map((item) => {
-            const notInStatementYet =
-              item.isOverdue && Boolean(lastDataDate) && item.expectedNextDate > lastDataDate;
-
-            return (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                      {item.merchant}
-                    </p>
-                    <span className="rounded-full bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569] ring-1 ring-[#E2E8F0] dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
-                      {FREQUENCY_LABELS[item.frequency]}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B] dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarClock className="h-3 w-3" />
-                      Next {formatDateDisplay(item.expectedNextDate)}
-                    </span>
-                    {notInStatementYet ? (
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-slate-800 dark:text-slate-300">
-                        Not in statement yet
-                      </span>
-                    ) : item.isOverdue ? (
-                      <span className="rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C] dark:bg-red-950/50 dark:text-red-400">
-                        Overdue
-                      </span>
-                    ) : item.isDueSoon ? (
-                      <span className="rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:bg-amber-900/40 dark:text-amber-300">
-                        Due soon
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <span className="tabular-nums shrink-0 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-                  ~{formatINR(item.avgAmount)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-
-  const biggestExpensesCard = (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-700 dark:bg-[#1E293B]">
-      <div className="mb-3.5 flex items-center gap-2">
-        <TrendingDown className="h-4 w-4 text-[#B91C1C] dark:text-red-400" />
-        <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Biggest expenses
-        </h2>
-      </div>
-
-      {biggestExpenses.length === 0 ? (
-        <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
-          No expenses in this period.
-        </p>
-      ) : (
-        <div className="divide-y divide-[#E2E8F0] dark:divide-slate-700/70">
-          {biggestExpenses.map((tx) => {
-            const dotColor = categoryColorMap.get(tx.category) ?? '#64748B';
-            return (
-              <button
-                key={tx.id}
-                type="button"
-                onClick={() => onOpenCategoryTransactions(tx.category, selectedMonth)}
-                className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition first:pt-0 last:pb-0 hover:opacity-80"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                    {tx.merchant || tx.description}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#64748B] dark:text-slate-400">
-                    <span>{formatDateDisplay(tx.date)}</span>
-                    <span>•</span>
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: dotColor }}
-                    />
-                    <span className="truncate">{tx.category}</span>
-                  </p>
-                </div>
-                <span className="tabular-nums shrink-0 text-xs font-semibold text-[#B91C1C] dark:text-red-400">
-                  {formatINR(tx.amount)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-
-  const monthlyTrendCard = (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-[#1E293B]">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Monthly trend
-        </h2>
-        <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-          Spent &amp; received across the last {isMobileViewport ? '6' : '12'} months (tap or hover for left over)
-        </p>
-      </div>
-
-      {monthlyTrendData.length === 0 ? (
-        <p className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400">
-          No monthly trend data yet.
-        </p>
-      ) : (
-        <div className="h-[260px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
-              data={monthlyTrendData}
-              margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke={isDark ? '#334155' : '#E2E8F0'}
-              />
-              <XAxis
-                dataKey="label"
-                tick={{
-                  fontSize: 11,
-                  fill: isDark ? '#94A3B8' : '#64748B',
-                }}
-                axisLine={{ stroke: isDark ? '#334155' : '#E2E8F0' }}
-                tickLine={false}
-              />
-              <YAxis
-                tickFormatter={(value: number) => formatINRShort(value)}
-                tick={{
-                  fontSize: 11,
-                  fill: isDark ? '#94A3B8' : '#64748B',
-                }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip content={<TrendTooltip />} />
-              <Legend
-                wrapperStyle={{
-                  fontSize: 12,
-                  paddingTop: 10,
-                  color: isDark ? '#CBD5E1' : '#475569',
-                }}
-              />
-              <Bar
-                dataKey="spent"
-                name="Spent"
-                fill={isDark ? '#EF4444' : '#DC2626'}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={28}
-              />
-              <Bar
-                dataKey="received"
-                name="Received"
-                fill={isDark ? '#10B981' : '#059669'}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={28}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </section>
-  );
-
-  const topMerchantsCard = (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-700 dark:bg-[#1E293B]">
-      <div className="mb-3.5 flex items-center gap-2">
-        <Store className="h-4 w-4 text-[#64748B] dark:text-slate-400" />
-        <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-          Top merchants
-        </h2>
-      </div>
-
-      {allTopMerchants.length === 0 ? (
-        <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
-          No merchants in this period.
-        </p>
-      ) : (
-        <>
-          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-700/70">
-            {visibleMerchants.map((entry) => (
-              <div
-                key={entry.merchant}
-                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
-                    {entry.merchant}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
-                    <span className="tabular-nums">{entry.count}</span>{' '}
-                    {entry.count === 1 ? 'payment' : 'payments'}
-                    <span className="mx-1.5">•</span>
-                    <span className="tabular-nums">
-                      {entry.sharePercent.toFixed(1)}%
-                    </span>{' '}
-                    share
-                  </p>
-                </div>
-                <span className="tabular-nums shrink-0 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-                  {formatINR(entry.totalAmount)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {allTopMerchants.length > 5 && (
-            <button
-              type="button"
-              onClick={() => setShowAllMerchants((v) => !v)}
-              className="mt-3 w-full rounded-lg border border-[#E2E8F0] py-1.5 text-xs font-semibold text-[#2563EB] transition hover:bg-[#F8FAFC] dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-800"
-            >
-              {showAllMerchants
-                ? 'Show top 5'
-                : `See all (${allTopMerchants.length})`}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
-
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Data Status Line + Match Warnings (Full Width) */}
-      {lastDataDate && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-[#64748B] dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span>
-              Transactions up to{' '}
-              <strong className="font-semibold text-[#0F172A] dark:text-slate-200">
-                {formatDayMonth(lastDataDate)}
-              </strong>
-            </span>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={onOpenUpload}
-              className="font-semibold text-[#2563EB] hover:underline dark:text-blue-400"
-            >
-              Upload statement
-            </button>
-          </div>
-        </div>
-      )}
-
+    <div className="space-y-4 sm:space-y-6">
+      {/* Manual-vs-imported match warning */}
       {visibleMatches.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-[#FEF3C7]/60 p-4 dark:border-amber-800/60 dark:bg-amber-950/30">
           <div className="flex items-center gap-2 text-[#B45309] dark:text-amber-300">
@@ -866,11 +526,11 @@ export function HomePage({
               Possible duplicate manual {manualMatches.length === 1 ? 'entry' : 'entries'}
             </h2>
           </div>
-          <div className="mt-2.5 space-y-2">
+          <div className="mt-3 space-y-2">
             {visibleMatches.map((match) => (
               <div
                 key={match.pairKey}
-                className="flex flex-col gap-2.5 rounded-lg border border-amber-200/80 bg-white/90 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/50 dark:bg-[#1E293B]"
+                className="flex flex-col gap-2.5 rounded-xl border border-amber-200/80 bg-white/95 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/50 dark:bg-[#181F2E]"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
@@ -880,7 +540,7 @@ export function HomePage({
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#475569] dark:text-slate-400">
                     <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-200">
-                      {formatINR(match.manualTx.amount)}
+                      {formatINR(match.manualTx.amount, { noDecimals: true })}
                     </span>
                     <span>•</span>
                     <span>
@@ -894,16 +554,16 @@ export function HomePage({
                   <button
                     type="button"
                     onClick={() => onDismissMatch(match.pairKey)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] dark:border-slate-600 dark:bg-[#0F172A] dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="min-h-[44px] rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] sm:min-h-0 dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-200 dark:hover:bg-[#2A3346]/60"
                   >
                     Keep both
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteManualTx(match.manualTx)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#B91C1C] transition hover:bg-red-100 dark:bg-red-950/60 dark:text-red-400 dark:hover:bg-red-950"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-[#B91C1C] transition hover:bg-red-100 sm:min-h-0 dark:bg-red-950/60 dark:text-red-400 dark:hover:bg-red-950"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                     Remove manual
                   </button>
                 </div>
@@ -918,61 +578,72 @@ export function HomePage({
         </div>
       )}
 
-      {/* Primary Hero Summary Card (Full Width) */}
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-[#1E293B]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Select month"
-              value={selectedMonth}
-              onChange={(e) => onChangeMonth(e.target.value)}
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] outline-none transition focus:border-[#2563EB] dark:border-slate-700 dark:bg-[#0F172A] dark:text-slate-100"
-            >
-              <option value="ALL">All Time</option>
-              {availableMonths.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonthLabel(m)}
-                </option>
-              ))}
-            </select>
+      {/* 1. Month selector, "Data up to <date>", and uncategorised pill */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Select month"
+            value={selectedMonth}
+            onChange={(e) => onChangeMonth(e.target.value)}
+            className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none transition focus:border-[#3B82F6] sm:min-h-10 sm:text-xs dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-100"
+          >
+            <option value="ALL">All Time</option>
+            {availableMonths.map((m) => (
+              <option key={m} value={m}>
+                {formatMonthLabel(m)}
+              </option>
+            ))}
+          </select>
 
-            {exclusionLabel && (
-              <span
-                title={excludedCategories.join(', ')}
-                className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] dark:border-slate-700 dark:bg-[#0F172A] dark:text-slate-400"
-              >
-                {exclusionLabel}
-              </span>
-            )}
-          </div>
+          {lastDataDate && (
+            <span className="text-xs text-[#64748B] dark:text-slate-400">
+              Data up to{' '}
+              <strong className="font-semibold text-[#0F172A] dark:text-slate-200">
+                {formatDayMonth(lastDataDate)}
+              </strong>
+            </span>
+          )}
 
-          {uncategorizedCount > 0 && (
-            <button
-              type="button"
-              onClick={() => onOpenUncategorized(selectedMonth)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-semibold text-[#B45309] transition hover:brightness-95 dark:bg-amber-900/40 dark:text-amber-300"
+          {exclusionLabel && (
+            <span
+              title={excludedCategories.join(', ')}
+              className="hidden items-center rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#64748B] sm:inline-flex dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-400"
             >
-              <span className="tabular-nums">{uncategorizedCount}</span> uncategorised
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
+              {exclusionLabel}
+            </span>
           )}
         </div>
 
-        <div className="mt-5">
+        {uncategorizedCount > 0 && (
+          <button
+            type="button"
+            onClick={() => onOpenUncategorized(selectedMonth)}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-semibold text-[#B45309] transition hover:brightness-95 sm:min-h-9 dark:bg-amber-900/40 dark:text-amber-300"
+          >
+            <span className="tabular-nums">{uncategorizedCount}</span> uncategorised
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* 2 & 3. Four summary tiles: Spent (largest + comparison), Received, Left over, Upcoming bills */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-[1.45fr_1fr_1fr_1fr]">
+        {/* Tile 1: Spent (full width on mobile, largest on laptop) */}
+        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Spent
           </p>
-          <p className="tabular-nums mt-1 text-4xl font-bold tracking-tight text-[#0F172A] sm:text-5xl dark:text-slate-100">
-            {formatINR(spent)}
+          <p className="tabular-nums mt-1.5 text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl dark:text-slate-100">
+            {formatINR(spent, { noDecimals: true })}
           </p>
 
           {comparison && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-medium">
               {comparison.diff > 0.01 ? (
                 <span className="inline-flex items-center gap-1 text-[#B91C1C] dark:text-red-400">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                   <span className="tabular-nums">
-                    {formatINR(comparison.diff)}
+                    {formatINR(comparison.diff, { noDecimals: true })}
                   </span>{' '}
                   more than {comparison.rangeLabel}
                   {comparison.pct !== null && (
@@ -983,9 +654,9 @@ export function HomePage({
                 </span>
               ) : comparison.diff < -0.01 ? (
                 <span className="inline-flex items-center gap-1 text-[#047857] dark:text-emerald-400">
-                  <ArrowDownRight className="h-3.5 w-3.5" />
+                  <ArrowDownRight className="h-3.5 w-3.5 shrink-0" />
                   <span className="tabular-nums">
-                    {formatINR(Math.abs(comparison.diff))}
+                    {formatINR(Math.abs(comparison.diff), { noDecimals: true })}
                   </span>{' '}
                   less than {comparison.rangeLabel}
                   {comparison.pct !== null && (
@@ -996,7 +667,7 @@ export function HomePage({
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[#64748B] dark:text-slate-400">
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-3.5 w-3.5 shrink-0" />
                   Same as {comparison.rangeLabel}
                 </span>
               )}
@@ -1004,59 +675,395 @@ export function HomePage({
           )}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-[#E2E8F0] pt-4 dark:border-slate-700">
-          <div>
-            <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-              Received
-            </p>
-            <p className="tabular-nums mt-0.5 text-base font-semibold text-[#047857] dark:text-emerald-400">
-              {formatINR(received, { showSign: true })}
-            </p>
-          </div>
+        {/* Tile 2: Received */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Received
+          </p>
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
+            {formatINR(received, { noDecimals: true, showSign: true })}
+          </p>
+        </div>
 
-          <div>
-            {leftOver >= 0 ? (
-              <>
-                <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                  Left over
-                </p>
-                <p className="tabular-nums mt-0.5 text-base font-semibold text-[#047857] dark:text-emerald-400">
-                  {formatINR(leftOver, { showSign: leftOver > 0 })}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-[11px] font-medium text-[#B91C1C] dark:text-red-400">
-                  Overspent by
-                </p>
-                <p className="tabular-nums mt-0.5 text-base font-semibold text-[#B91C1C] dark:text-red-400">
-                  {formatINR(Math.abs(leftOver))}
-                </p>
-              </>
-            )}
-          </div>
+        {/* Tile 3: Left over (negative shows as "Overspent by ₹X" in red) */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          {leftOver >= 0 ? (
+            <>
+              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+                Left over
+              </p>
+              <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#047857] sm:text-2xl dark:text-emerald-400">
+                {formatINR(leftOver, {
+                  noDecimals: true,
+                  showSign: leftOver > 0,
+                })}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-medium text-[#B91C1C] dark:text-red-400">
+                Left over
+              </p>
+              <p className="tabular-nums mt-1.5 text-base font-bold tracking-tight text-[#B91C1C] sm:text-lg dark:text-red-400">
+                Overspent by {formatINR(Math.abs(leftOver), { noDecimals: true })}
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* Tile 4: Upcoming bills (next 30 days) */}
+        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:col-span-1 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            Upcoming bills
+          </p>
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-slate-100">
+            {formatINR(dueNext30Total, { noDecimals: true })}
+          </p>
+          <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+            Next 30 days
+          </p>
         </div>
       </section>
 
-      {/* Mobile Layout (< 1024px): Single column in exact order */}
-      <div className="flex flex-col gap-4 lg:hidden">
-        {categoriesCard}
-        {upcomingBillsCard}
-        {biggestExpensesCard}
-        {monthlyTrendCard}
-        {topMerchantsCard}
-      </div>
+      {/* 4 & 5. Two columns below summary on laptop, single column on mobile */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+        {/* Left column: Spending by category, then Monthly trend */}
+        <div className="space-y-4 sm:space-y-6 lg:col-span-7">
+          {/* Spending by category (top 5 + "See all", amount and %) */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+            <div className="mb-4 flex items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                  Spending by category
+                </h2>
+                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+                  Tap a category to view its transactions
+                </p>
+              </div>
+              {comparison && (
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  vs {comparison.rangeLabel}
+                </span>
+              )}
+            </div>
 
-      {/* Laptop Layout (>= 1024px): Wider Left [Categories, Monthly trend] + Right [Upcoming bills, Biggest expenses, Top merchants] */}
-      <div className="hidden lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-        <div className="space-y-5 lg:col-span-7">
-          {categoriesCard}
-          {monthlyTrendCard}
+            {categoryRows.entries.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#64748B] dark:text-slate-400">
+                No spending recorded for this selection.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  {visibleCategories.map((row) => {
+                    const widthPct =
+                      categoryRows.maxAmount > 0
+                        ? Math.max(2, (row.amount / categoryRows.maxAmount) * 100)
+                        : 0;
+
+                    return (
+                      <button
+                        key={row.name}
+                        type="button"
+                        onClick={() => onOpenCategoryTransactions(row.name, selectedMonth)}
+                        className="group block min-h-[44px] w-full rounded-xl px-2.5 py-2 text-left transition hover:bg-[#F8FAFC] dark:hover:bg-[#2A3346]/40"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: row.color }}
+                            />
+                            <span className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
+                              {row.name}
+                            </span>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            {row.delta?.kind === 'up' && (
+                              <span className="tabular-nums inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C] dark:bg-red-950/50 dark:text-red-400">
+                                <ArrowUpRight className="h-3 w-3" />
+                                {row.delta.pct}%
+                              </span>
+                            )}
+                            {row.delta?.kind === 'down' && (
+                              <span className="tabular-nums inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-emerald-950/50 dark:text-emerald-400">
+                                <ArrowDownRight className="h-3 w-3" />
+                                {row.delta.pct}%
+                              </span>
+                            )}
+                            {row.delta?.kind === 'new' && (
+                              <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-[#2A3346] dark:text-slate-300">
+                                New
+                              </span>
+                            )}
+                            <span className="tabular-nums text-xs font-semibold text-[#0F172A] dark:text-slate-100">
+                              {formatINR(row.amount, { noDecimals: true })}
+                            </span>
+                            <span className="tabular-nums w-9 text-right text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                              {row.sharePct}%
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-[#64748B] opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-100 dark:text-slate-400" />
+                          </div>
+                        </div>
+
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F8FAFC] dark:bg-[#0F1420]">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${widthPct}%`,
+                              backgroundColor: row.color,
+                            }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {categoryRows.entries.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCategories((v) => !v)}
+                    className="mt-3 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] py-2 text-xs font-semibold text-[#3B82F6] transition hover:bg-[#F8FAFC] sm:min-h-9 dark:border-[#2A3346] dark:hover:bg-[#2A3346]/40"
+                  >
+                    {showAllCategories
+                      ? 'Show top 5'
+                      : `See all (${categoryRows.entries.length})`}
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Monthly trend (Spent & Received bars, Left over in tooltip) */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+            <div className="mb-4">
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Monthly trend
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+                Spent &amp; received across the last {isMobileViewport ? '6' : '12'} months (tap or hover for left over)
+              </p>
+            </div>
+
+            {monthlyTrendData.length === 0 ? (
+              <p className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400">
+                No monthly trend data yet.
+              </p>
+            ) : (
+              <div className="h-[260px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart
+                    data={monthlyTrendData}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke={isDark ? '#2A3346' : '#E2E8F0'}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{
+                        fontSize: 11,
+                        fill: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                      axisLine={{ stroke: isDark ? '#2A3346' : '#E2E8F0' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(value: number) => formatINRShort(value)}
+                      tick={{
+                        fontSize: 11,
+                        fill: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<TrendTooltip />} />
+                    <Legend
+                      wrapperStyle={{
+                        fontSize: 12,
+                        paddingTop: 10,
+                        color: isDark ? '#CBD5E1' : '#475569',
+                      }}
+                    />
+                    <Bar
+                      dataKey="spent"
+                      name="Spent"
+                      fill={isDark ? '#EF4444' : '#B91C1C'}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={28}
+                    />
+                    <Bar
+                      dataKey="received"
+                      name="Received"
+                      fill={isDark ? '#10B981' : '#047857'}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={28}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
         </div>
-        <div className="space-y-5 lg:col-span-5">
-          {upcomingBillsCard}
-          {biggestExpensesCard}
-          {topMerchantsCard}
+
+        {/* Right column: Recurring payments, Biggest expenses (top 5), Top merchants (top 5) */}
+        <div className="space-y-4 sm:space-y-6 lg:col-span-5">
+          {/* Recurring payments */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+            <div className="mb-3.5 flex items-center gap-2">
+              <Repeat className="h-4 w-4 text-[#64748B] dark:text-slate-400" />
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Recurring payments
+              </h2>
+            </div>
+
+            {recurringPayments.length === 0 ? (
+              <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
+                No repeating bills or subscriptions detected yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
+                {recurringPayments.map((item) => {
+                  const notInStatementYet =
+                    item.isOverdue && Boolean(lastDataDate) && item.expectedNextDate > lastDataDate;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
+                            {item.merchant}
+                          </p>
+                          <span className="rounded-full bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569] ring-1 ring-[#E2E8F0] dark:bg-[#0F1420] dark:text-slate-300 dark:ring-[#2A3346]">
+                            {FREQUENCY_LABELS[item.frequency]}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="h-3 w-3" />
+                            Next {formatDateDisplay(item.expectedNextDate)}
+                          </span>
+                          {notInStatementYet ? (
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-[#2A3346] dark:text-slate-300">
+                              Not in statement yet
+                            </span>
+                          ) : item.isOverdue ? (
+                            <span className="rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C] dark:bg-red-950/50 dark:text-red-400">
+                              Overdue
+                            </span>
+                          ) : item.isDueSoon ? (
+                            <span className="rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:bg-amber-900/40 dark:text-amber-300">
+                              Due soon
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <span className="tabular-nums shrink-0 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
+                        ~{formatINR(item.avgAmount, { noDecimals: true })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Biggest expenses (top 5) */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+            <div className="mb-3.5 flex items-center gap-2">
+              <TrendingDown className="h-4 w-4 text-[#B91C1C] dark:text-red-400" />
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Biggest expenses
+              </h2>
+            </div>
+
+            {biggestExpenses.length === 0 ? (
+              <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
+                No expenses in this period.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
+                {biggestExpenses.map((tx) => {
+                  const dotColor = categoryColorMap.get(tx.category) ?? '#64748B';
+                  return (
+                    <button
+                      key={tx.id}
+                      type="button"
+                      onClick={() => onOpenCategoryTransactions(tx.category, selectedMonth)}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2.5 text-left transition first:pt-0 last:pb-0 hover:opacity-80"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
+                          {tx.merchant || tx.description}
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                          <span>{formatDateDisplay(tx.date)}</span>
+                          <span>•</span>
+                          <span
+                            className="h-1.5 w-1.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                          <span className="truncate">{tx.category}</span>
+                        </p>
+                      </div>
+                      <span className="tabular-nums shrink-0 text-xs font-semibold text-[#B91C1C] dark:text-red-400">
+                        {formatINR(tx.amount, { noDecimals: true })}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Top merchants (top 5) */}
+          <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+            <div className="mb-3.5 flex items-center gap-2">
+              <Store className="h-4 w-4 text-[#64748B] dark:text-slate-400" />
+              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+                Top merchants
+              </h2>
+            </div>
+
+            {topMerchants.length === 0 ? (
+              <p className="py-5 text-center text-xs text-[#64748B] dark:text-slate-400">
+                No merchants in this period.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
+                {topMerchants.map((entry) => (
+                  <div
+                    key={entry.merchant}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-[#0F172A] dark:text-slate-100">
+                        {entry.merchant}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                        <span className="tabular-nums">{entry.count}</span>{' '}
+                        {entry.count === 1 ? 'payment' : 'payments'}
+                        <span className="mx-1.5">•</span>
+                        <span className="tabular-nums">
+                          {entry.sharePercent.toFixed(1)}%
+                        </span>{' '}
+                        share
+                      </p>
+                    </div>
+                    <span className="tabular-nums shrink-0 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
+                      {formatINR(entry.totalAmount, { noDecimals: true })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </div>

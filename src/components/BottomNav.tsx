@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Home, Plus, Settings } from 'lucide-react';
+import { ArrowLeftRight, Home, PlusCircle, Settings } from 'lucide-react';
 import type { PageId } from '../types';
 
 interface BottomNavProps {
@@ -8,79 +8,79 @@ interface BottomNavProps {
   uncategorizedCount: number;
 }
 
-const MOBILE_TABS: Array<{
-  id: PageId;
-  label: string;
-  icon: typeof Home;
-}> = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'transactions', label: 'Txns', icon: ArrowLeftRight },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
-
 export function BottomNav({
   activePage,
   onNavigate,
   onOpenAddModal,
   uncategorizedCount,
 }: BottomNavProps) {
-  return (
-    <>
-      {/* Floating "+" Action Button above the bottom nav bar */}
-      <button
-        type="button"
-        onClick={onOpenAddModal}
-        aria-label="Add manual transaction"
-        className="fixed right-4 bottom-20 z-30 flex h-13 w-13 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-lg shadow-blue-600/30 transition active:scale-95 hover:bg-blue-700 md:hidden"
-      >
-        <Plus className="h-6 w-6 stroke-[2.5]" />
-      </button>
+  const navItems: Array<
+    | { kind: 'page'; id: PageId; label: string; icon: typeof Home }
+    | { kind: 'action'; id: 'add'; label: string; icon: typeof PlusCircle }
+  > = [
+    { kind: 'page', id: 'home', label: 'Home', icon: Home },
+    { kind: 'page', id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
+    { kind: 'action', id: 'add', label: 'Add', icon: PlusCircle },
+    { kind: 'page', id: 'settings', label: 'Settings', icon: Settings },
+  ];
 
-      {/* Fixed Bottom Navigation Bar (3 clean tabs) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md md:hidden dark:border-slate-700/80 dark:bg-[#1E293B]/95"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div className="grid h-16 grid-cols-3">
-          {MOBILE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activePage === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onNavigate(tab.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 transition active:bg-slate-50 dark:active:bg-slate-800/60 ${
-                  isActive
-                    ? 'text-[#2563EB] dark:text-blue-400'
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md md:hidden dark:border-[#2A3346] dark:bg-[#181F2E]/95"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="grid h-16 grid-cols-4">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = item.kind === 'page' && activePage === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.kind === 'action') {
+                  onOpenAddModal();
+                } else {
+                  onNavigate(item.id);
+                }
+              }}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 transition active:bg-slate-50 dark:active:bg-[#2A3346]/40 ${
+                isActive
+                  ? 'text-[#3B82F6]'
+                  : item.kind === 'action'
+                    ? 'text-[#0F172A] dark:text-slate-200'
                     : 'text-[#64748B] dark:text-slate-400'
+              }`}
+            >
+              {isActive && (
+                <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#3B82F6]" />
+              )}
+              <div className="relative">
+                <Icon
+                  className={`h-5 w-5 ${
+                    item.kind === 'action' ? 'text-[#3B82F6]' : ''
+                  }`}
+                  strokeWidth={isActive || item.kind === 'action' ? 2.2 : 1.85}
+                />
+                {item.id === 'transactions' && uncategorizedCount > 0 && (
+                  <span className="tabular-nums absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FEF3C7] px-1 text-[9px] font-bold text-[#B45309] ring-1 ring-white dark:bg-amber-900/90 dark:text-amber-200 dark:ring-[#181F2E]">
+                    {uncategorizedCount > 99 ? '99+' : uncategorizedCount}
+                  </span>
+                )}
+              </div>
+              <span
+                className={`text-[11px] leading-none ${
+                  isActive || item.kind === 'action' ? 'font-semibold' : 'font-medium'
                 }`}
               >
-                {isActive && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#2563EB] dark:bg-blue-400" />
-                )}
-                <div className="relative">
-                  <Icon className="h-5 w-5" strokeWidth={isActive ? 2.25 : 1.85} />
-                  {tab.id === 'transactions' && uncategorizedCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FEF3C7] px-1 text-[9px] font-bold text-[#B45309] ring-1 ring-white dark:bg-amber-900/90 dark:text-amber-200 dark:ring-[#1E293B]">
-                      {uncategorizedCount > 99 ? '99+' : uncategorizedCount}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={`text-[11px] leading-none ${
-                    isActive ? 'font-semibold' : 'font-medium'
-                  }`}
-                >
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-    </>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }

@@ -1462,7 +1462,7 @@ export function App({ cloudSession }: AppProps = {}) {
   }, [cloudSession, cancelPendingImportSync, runCloudSync, addToast]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0F172A] dark:text-slate-100">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0F1420] dark:text-slate-100">
       {/* Slim Left Sidebar (Laptop >= 1024px) & Tablet Drawer */}
       <Sidebar
         activePage={activePage}
@@ -1477,15 +1477,15 @@ export function App({ cloudSession }: AppProps = {}) {
       />
 
       {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-[240px]">
+      <div className="flex min-h-screen flex-col lg:pl-[224px]">
         {/* Crisp Minimalist Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-slate-700/80 dark:bg-[#0F172A]/90">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-[#2A3346] dark:bg-[#0F1420]/90">
           <div className="flex min-w-0 items-center gap-2.5">
             {/* Tablet drawer trigger only (hidden on mobile where BottomNav is used, and laptop where sidebar is fixed) */}
             <button
               type="button"
               onClick={() => setTabletMenuOpen(true)}
-              className="hidden rounded-lg p-1.5 text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A] md:inline-flex lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A] md:inline-flex lg:hidden dark:text-slate-400 dark:hover:bg-[#181F2E] dark:hover:text-white"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -1501,7 +1501,7 @@ export function App({ cloudSession }: AppProps = {}) {
               <button
                 type="button"
                 onClick={() => setReviewModalOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-[#FEF3C7] px-2.5 text-xs font-semibold text-[#B45309] transition hover:brightness-95 dark:border-amber-800/60 dark:bg-amber-900/40 dark:text-amber-300"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-200 bg-[#FEF3C7] px-3 text-xs font-semibold text-[#B45309] transition hover:brightness-95 md:min-h-9 dark:border-amber-800/60 dark:bg-amber-900/40 dark:text-amber-300"
               >
                 <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">
@@ -1513,22 +1513,22 @@ export function App({ cloudSession }: AppProps = {}) {
               </button>
             )}
 
-            {/* Upload CSV button (visible on BOTH desktop and mobile) */}
+            {/* Upload CSV button (visible on BOTH desktop and mobile, >= 44px tap target on mobile) */}
             <button
               type="button"
               onClick={handleOpenUploadModal}
               aria-label="Upload CSV"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-[#F8FAFC] sm:px-3 dark:border-slate-700 dark:bg-[#1E293B] dark:text-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-[#F8FAFC] md:min-h-9 dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-100 dark:hover:bg-[#2A3346]/60"
             >
-              <UploadCloud className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
+              <UploadCloud className="h-4 w-4 text-[#3B82F6]" />
               <span className="hidden sm:inline">Upload</span>
             </button>
 
-            {/* Primary + Add Button (desktop & tablet; FAB handles mobile) */}
+            {/* Primary + Add Button (desktop & tablet; BottomNav Add handles mobile) */}
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 md:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#3B82F6] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600 md:inline-flex"
             >
               <Plus className="h-4 w-4" />
               Add
@@ -1536,10 +1536,10 @@ export function App({ cloudSession }: AppProps = {}) {
 
             {/* Cloud session email chip & Sign out button */}
             {cloudSession && (
-              <div className="ml-1 flex items-center gap-1.5 border-l border-[#E2E8F0] pl-2 dark:border-slate-700">
+              <div className="ml-1 flex items-center gap-1.5 border-l border-[#E2E8F0] pl-2 dark:border-[#2A3346]">
                 <span
                   title={cloudSession.email}
-                  className="hidden max-w-[160px] truncate rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] sm:inline-block dark:bg-[#1E293B] dark:text-slate-300"
+                  className="hidden max-w-[160px] truncate rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] sm:inline-block dark:bg-[#181F2E] dark:text-slate-300"
                 >
                   {cloudSession.email}
                 </span>
@@ -1548,7 +1548,7 @@ export function App({ cloudSession }: AppProps = {}) {
                   onClick={() => void cloudSession.onSignOut()}
                   aria-label="Sign out"
                   title="Sign out"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] shadow-2xs transition hover:bg-[#F8FAFC] hover:text-[#0F172A] dark:border-slate-700 dark:bg-[#1E293B] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] shadow-2xs transition hover:bg-[#F8FAFC] hover:text-[#0F172A] md:h-9 md:w-9 md:min-h-0 md:min-w-0 dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-300 dark:hover:bg-[#2A3346]/60 dark:hover:text-white"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -1557,8 +1557,8 @@ export function App({ cloudSession }: AppProps = {}) {
           </div>
         </header>
 
-        {/* Page Content (extra bottom padding on mobile for BottomNav + FAB) */}
-        <main className="mx-auto w-full max-w-[1360px] flex-1 p-4 pb-28 sm:p-6 md:pb-8">
+        {/* Page Content (max 1200px, extra bottom padding on mobile for BottomNav) */}
+        <main className="mx-auto w-full max-w-[1200px] flex-1 p-4 pb-24 sm:p-6 md:pb-8">
           {activePage === 'home' && (
             <HomePage
               transactions={transactions}
@@ -1568,11 +1568,9 @@ export function App({ cloudSession }: AppProps = {}) {
               onChangeMonth={setSelectedMonth}
               excludedCategories={settings.excludedCategories}
               isDark={isDark}
-              lastBackupAt={settings.lastBackupAt}
               manualMatches={manualMatches}
               onDismissMatch={handleDismissMatch}
               onDeleteManualTx={(tx) => setDeleteTargetTx(tx)}
-              onBackupNow={handleExportJSON}
               onOpenCategoryTransactions={handleOpenCategoryTransactions}
               onOpenUncategorized={(month) => handleJumpToUncategorized(month)}
               onOpenUpload={handleOpenUploadModal}

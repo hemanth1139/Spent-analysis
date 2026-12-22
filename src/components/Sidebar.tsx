@@ -67,9 +67,9 @@ export function Sidebar({
   const navContent = (
     <div className="flex h-full flex-col">
       {/* Brand */}
-      <div className="flex h-16 items-center justify-between border-b border-[#E2E8F0] px-4 dark:border-slate-700/80">
+      <div className="flex h-16 items-center justify-between border-b border-[#E2E8F0] px-4 dark:border-[#2A3346]">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-white shadow-xs">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#3B82F6] text-white shadow-xs">
             <Wallet className="h-4 w-4" />
           </div>
           <div>
@@ -84,7 +84,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onCloseMobile}
-          className="rounded-lg p-1.5 text-[#64748B] hover:bg-slate-100 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-[#64748B] hover:bg-slate-100 lg:hidden dark:text-slate-400 dark:hover:bg-[#2A3346]/60"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
@@ -102,16 +102,16 @@ export function Sidebar({
               type="button"
               onClick={() => handleSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition ${
+              className={`group flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition ${
                 isActive
-                  ? 'bg-blue-50 font-semibold text-[#2563EB] dark:bg-blue-500/15 dark:text-blue-400'
-                  : 'font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                  ? 'bg-blue-50 font-semibold text-[#3B82F6] dark:bg-[#3B82F6]/15 dark:text-[#3B82F6]'
+                  : 'font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-[#2A3346]/50 dark:hover:text-slate-100'
               }`}
             >
               <Icon
                 className={`h-4 w-4 shrink-0 transition ${
                   isActive
-                    ? 'text-[#2563EB] dark:text-blue-400'
+                    ? 'text-[#3B82F6] dark:text-[#3B82F6]'
                     : 'text-slate-400 group-hover:text-[#0F172A] dark:text-slate-500 dark:group-hover:text-slate-200'
                 }`}
                 strokeWidth={isActive ? 2.2 : 1.85}
@@ -128,13 +128,13 @@ export function Sidebar({
       </nav>
 
       {/* Footer: Theme Indicator Button + Local Privacy Status */}
-      <div className="space-y-3 border-t border-[#E2E8F0] p-3 dark:border-slate-700/80">
+      <div className="space-y-3 border-t border-[#E2E8F0] p-3 dark:border-[#2A3346]">
         <button
           type="button"
           onClick={onCycleTheme}
           title="Cycle theme: System, Light, Dark"
           aria-label={`Theme: ${THEME_LABELS[themePreference]}. Click to cycle theme.`}
-          className="flex w-full items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0F172A] dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex min-h-[44px] w-full items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-200 dark:hover:bg-[#2A3346]/60"
         >
           <span className="inline-flex items-center gap-2">
             {renderThemeIcon()}
@@ -166,8 +166,8 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Slim Fixed Sidebar (240px) */}
-      <aside className="hidden w-[240px] shrink-0 border-r border-[#E2E8F0] bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:block dark:border-slate-700/80 dark:bg-[#1E293B]">
+      {/* Desktop Slim Fixed Sidebar (224px) */}
+      <aside className="hidden w-[224px] shrink-0 border-r border-[#E2E8F0] bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:block dark:border-[#2A3346] dark:bg-[#181F2E]">
         {navContent}
       </aside>
 
@@ -178,7 +178,7 @@ export function Sidebar({
             className="animate-fade-in fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] dark:bg-black/60"
             onClick={onCloseMobile}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-[240px] border-r border-[#E2E8F0] bg-white shadow-xl dark:border-slate-700 dark:bg-[#1E293B]">
+          <aside className="fixed inset-y-0 left-0 z-50 w-[224px] border-r border-[#E2E8F0] bg-white shadow-xl dark:border-[#2A3346] dark:bg-[#181F2E]">
             {navContent}
           </aside>
         </div>

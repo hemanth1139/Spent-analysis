@@ -9,7 +9,7 @@
   --color-line: #e2e8f0;
   --color-ink: #0f172a;
   --color-muted: #64748b;
-  --color-accent: #2563eb;
+  --color-accent: #3b82f6;
   --color-credit: #047857;
   --color-debit: #b91c1c;
   --color-review-bg: #fef3c7;
@@ -31,7 +31,7 @@
   }
 
   .dark body {
-    background-color: #0f172a;
+    background-color: #0f1420;
     color: #f8fafc;
   }
 }
