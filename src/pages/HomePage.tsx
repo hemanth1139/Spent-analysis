@@ -36,11 +36,50 @@ import {
   getTodayISO,
 } from '../utils/format';
 import type { ManualMatchCandidate } from '../utils/manualMatcher';
-import {
-  detectRecurringPayments,
-  type RecurrenceFrequency,
-} from '../utils/recurring';
 import { computeTopMerchants } from '../utils/topMerchants';
+
+interface FixedMonthlyBill {
+  id: string;
+  merchant: string;
+  category: string;
+  amount: number;
+  matchKeywords: string[];
+}
+
+const FIXED_MONTHLY_BILLS: FixedMonthlyBill[] = [
+  {
+    id: 'fixed-lic',
+    merchant: 'LIC',
+    category: 'Insurance & LIC',
+    amount: 1514,
+    matchKeywords: ['LIFEINSURANC', 'LIFE INSURANCE', '/LIC', 'LIC'],
+  },
+  {
+    id: 'fixed-invesco-small-cap',
+    merchant: 'Invesco Small Cap Fund',
+    category: 'Investments',
+    amount: 100,
+    matchKeywords: ['INVESCO', 'SMALL CAP', 'INDIAN CLEARIN'],
+  },
+];
+
+function addOneMonthClamped(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split('-').map(Number);
+  const totalMonths = y * 12 + (m - 1) + 1;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (totalMonths % 12) + 1;
+  const maxDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(d, maxDay)).padStart(2, '0')}`;
+}
+
+function diffDaysISO(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split('-').map(Number);
+  const [ty, tm, td] = toIso.split('-').map(Number);
+  const fromMs = Date.UTC(fy, fm - 1, fd);
+  const toMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((toMs - fromMs) / (24 * 60 * 60 * 1000));
+}
 
 export interface HomePageProps {
   transactions: Transaction[];
@@ -139,13 +178,6 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
   );
 }
 
-const FREQUENCY_LABELS: Record<RecurrenceFrequency, string> = {
-  weekly: 'Weekly',
-  monthly: 'Monthly',
-  quarterly: 'Quarterly',
-  yearly: 'Yearly',
-};
-
 function formatShortMonthName(monthKey: string): string {
   if (!/^\d{4}-\d{2}$/.test(monthKey)) return monthKey;
   const [y, m] = monthKey.split('-').map(Number);
@@ -159,12 +191,6 @@ function formatDayMonth(isoDate: string): string {
     day: 'numeric',
     month: 'short',
   });
-}
-
-function addDaysISO(isoDate: string, days: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return dt.toISOString().slice(0, 10);
 }
 
 function HomeSkeleton() {
@@ -446,26 +472,44 @@ export function HomePage({
     [monthTransactionsAll, excludedSet]
   );
 
-  // Recurring payments + due in next 30 days total
+  // Hardcoded monthly upcoming bills (LIC ₹1,514 + Invesco Small Cap Fund ₹100)
   const { recurringPayments, dueNext30Total } = useMemo(() => {
-    const all = detectRecurringPayments(transactions, {
-      excludeCategories: excludedSet,
+    const today = getTodayISO();
+    const sortedDrTxs = transactions
+      .filter((tx) => tx.type === 'DR' && /^\d{4}-\d{2}-\d{2}$/.test(tx.date))
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const items = FIXED_MONTHLY_BILLS.map((bill) => {
+      const matched = sortedDrTxs.find((tx) => {
+        const haystack = `${tx.merchant} ${tx.description}`.toUpperCase();
+        const matchesKeyword = bill.matchKeywords.some((kw) => haystack.includes(kw));
+        if (!matchesKeyword) return false;
+        // For broad clearing-house keywords, match near the bill amount
+        if (bill.id === 'fixed-invesco-small-cap' && haystack.includes('INDIAN CLEARIN')) {
+          return Math.abs(tx.amount - bill.amount) < 1;
+        }
+        return true;
+      });
+
+      const expectedNextDate = matched ? addOneMonthClamped(matched.date) : null;
+      const daysUntilNext = expectedNextDate ? diffDaysISO(today, expectedNextDate) : null;
+      const isOverdue = daysUntilNext !== null && daysUntilNext < 0;
+      const isDueSoon = daysUntilNext !== null && daysUntilNext >= 0 && daysUntilNext <= 7;
+
+      return {
+        ...bill,
+        expectedNextDate,
+        isOverdue,
+        isDueSoon,
+      };
     });
-    const anchor = lastDataDate || getTodayISO();
-    const horizon = addDaysISO(getTodayISO(), 30);
-    let dueSum = 0;
-    for (const item of all) {
-      if (item.expectedNextDate >= anchor && item.expectedNextDate <= horizon) {
-        dueSum += item.avgAmount;
-      } else if (item.isOverdue && lastDataDate && item.expectedNextDate > lastDataDate) {
-        dueSum += item.avgAmount;
-      }
-    }
+
+    const total = FIXED_MONTHLY_BILLS.reduce((sum, bill) => sum + bill.amount, 0);
     return {
-      recurringPayments: all.slice(0, 6),
-      dueNext30Total: dueSum,
+      recurringPayments: items,
+      dueNext30Total: total,
     };
-  }, [transactions, excludedSet, lastDataDate]);
+  }, [transactions]);
 
   const exclusionLabel = useMemo(() => {
     if (excludedCategories.length === 0) return null;
@@ -928,7 +972,10 @@ export function HomePage({
               <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
                 {recurringPayments.map((item) => {
                   const notInStatementYet =
-                    item.isOverdue && Boolean(lastDataDate) && item.expectedNextDate > lastDataDate;
+                    item.isOverdue &&
+                    Boolean(lastDataDate) &&
+                    Boolean(item.expectedNextDate) &&
+                    item.expectedNextDate! > lastDataDate;
 
                   return (
                     <div
@@ -941,13 +988,15 @@ export function HomePage({
                             {item.merchant}
                           </p>
                           <span className="rounded-full bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569] ring-1 ring-[#E2E8F0] dark:bg-[#0F1420] dark:text-slate-300 dark:ring-[#2A3346]">
-                            {FREQUENCY_LABELS[item.frequency]}
+                            Monthly
                           </span>
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B] dark:text-slate-400">
                           <span className="inline-flex items-center gap-1">
                             <CalendarClock className="h-3 w-3" />
-                            Next {formatDateDisplay(item.expectedNextDate)}
+                            {item.expectedNextDate
+                              ? `Next ${formatDateDisplay(item.expectedNextDate)}`
+                              : item.category}
                           </span>
                           {notInStatementYet ? (
                             <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] dark:bg-[#2A3346] dark:text-slate-300">
@@ -965,7 +1014,7 @@ export function HomePage({
                         </div>
                       </div>
                       <span className="tabular-nums shrink-0 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-                        ~{formatINR(item.avgAmount, { noDecimals: true })}
+                        {formatINR(item.amount, { noDecimals: true })}
                       </span>
                     </div>
                   );
