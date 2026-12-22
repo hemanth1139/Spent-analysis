@@ -36,8 +36,13 @@ import {
   DEFAULT_INVESTMENT_HOLDINGS,
   isUnassignedInvestmentTransaction,
   loadCustomInvestmentHoldings,
+  loadHoldingOverrides,
+  loadPortfolioUpdatedAt,
   saveCustomInvestmentHoldings,
+  saveHoldingOverrides,
+  savePortfolioUpdatedAt,
   withTransactionHoldingTag,
+  type HoldingOverridesMap,
   type InvestmentHolding,
   type InvestmentKind,
 } from './data/investments';
@@ -347,10 +352,20 @@ export function App({ cloudSession }: AppProps = {}) {
   const [customHoldings, setCustomHoldings] = useState<InvestmentHolding[]>(() =>
     loadCustomInvestmentHoldings()
   );
+  const [holdingOverrides, setHoldingOverrides] = useState<HoldingOverridesMap>(() =>
+    loadHoldingOverrides()
+  );
+  const [portfolioUpdatedAt, setPortfolioUpdatedAt] = useState<string | null>(() =>
+    loadPortfolioUpdatedAt()
+  );
 
   const investmentHoldings = useMemo(
-    () => [...DEFAULT_INVESTMENT_HOLDINGS, ...customHoldings],
-    [customHoldings]
+    () =>
+      [...DEFAULT_INVESTMENT_HOLDINGS, ...customHoldings].map((h) => ({
+        ...h,
+        ...(holdingOverrides[h.id] ?? {}),
+      })),
+    [customHoldings, holdingOverrides]
   );
 
   const uncategorizedCount = useMemo(
@@ -1129,8 +1144,17 @@ export function App({ cloudSession }: AppProps = {}) {
 
   const handleAssignInvestment = useCallback(
     (targetTx: Transaction, holdingId: string | null) => {
+      const targetHolding = investmentHoldings.find((h) => h.id === holdingId);
+      const nextCategory =
+        targetHolding?.kind === 'lic'
+          ? 'Insurance & LIC'
+          : targetHolding
+            ? 'Investments'
+            : targetTx.category;
+
       const updatedTx: Transaction = {
         ...targetTx,
+        category: nextCategory,
         tags: withTransactionHoldingTag(targetTx.tags, holdingId),
       };
       setTransactions((prev) =>
@@ -1142,20 +1166,43 @@ export function App({ cloudSession }: AppProps = {}) {
           'Failed to save investment assignment'
         );
       }
-      const holdingName =
-        investmentHoldings.find((h) => h.id === holdingId)?.name ?? 'Starting total';
+      const holdingName = targetHolding?.name ?? 'Starting total';
       addToast('Investment updated', `Linked to ${holdingName}.`);
     },
     [cloudSession, runCloudSync, investmentHoldings, addToast]
   );
 
+  const handleUpdateHolding = useCallback(
+    (holdingId: string, patch: Partial<InvestmentHolding>) => {
+      const nowIso = new Date().toISOString();
+      setHoldingOverrides((prev) => {
+        const next: HoldingOverridesMap = {
+          ...prev,
+          [holdingId]: { ...(prev[holdingId] ?? {}), ...patch },
+        };
+        saveHoldingOverrides(next);
+        return next;
+      });
+      setPortfolioUpdatedAt(nowIso);
+      savePortfolioUpdatedAt(nowIso);
+      addToast('Holding updated', 'Saved latest valuation and details.');
+    },
+    [addToast]
+  );
+
   const handleAddInvestmentHolding = useCallback(
     (name: string, kind: InvestmentKind, initialInvested: number) => {
+      const nowIso = new Date().toISOString();
       const newHolding: InvestmentHolding = {
-        id: generateId(kind === 'stock' ? 'stock' : 'mf'),
+        id: generateId(kind === 'stock' ? 'stock' : kind === 'lic' ? 'lic' : 'mf'),
         name,
         kind,
         initialInvested,
+        ...(kind === 'stock'
+          ? { quantity: 1, avgBuyPrice: initialInvested, currentPrice: initialInvested }
+          : kind === 'mutual_fund'
+            ? { investmentMode: 'Lump Sum' as const, currentValue: initialInvested }
+            : { premium: 0, frequency: 'Monthly' as const }),
         isCustom: true,
       };
       setCustomHoldings((prev) => {
@@ -1163,6 +1210,8 @@ export function App({ cloudSession }: AppProps = {}) {
         saveCustomInvestmentHoldings(next);
         return next;
       });
+      setPortfolioUpdatedAt(nowIso);
+      savePortfolioUpdatedAt(nowIso);
       addToast('Holding added', `${name} added to your portfolio.`);
     },
     [addToast]
@@ -1651,7 +1700,9 @@ export function App({ cloudSession }: AppProps = {}) {
             <InvestmentsPage
               transactions={transactions}
               holdings={investmentHoldings}
+              lastUpdatedAt={portfolioUpdatedAt}
               onAssignTransaction={handleAssignInvestment}
+              onUpdateHolding={handleUpdateHolding}
               onAddHolding={handleAddInvestmentHolding}
             />
           )}
