@@ -98,6 +98,7 @@ export interface HomePageProps {
   onOpenUncategorized: (month: string) => void;
   onOpenInvestments?: () => void;
   onOpenMonthlyEntry?: () => void;
+  onLoadMockData?: () => void;
   onOpenUpload: () => void;
   onOpenAdd: () => void;
 }
@@ -246,6 +247,7 @@ export function HomePage({
   onOpenUncategorized,
   onOpenInvestments,
   onOpenMonthlyEntry,
+  onLoadMockData,
   onOpenUpload,
 }: HomePageProps) {
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -552,14 +554,25 @@ export function HomePage({
               <CalendarDays className="h-4 w-4" />
               Log monthly spending
             </button>
-            <button
-              type="button"
-              onClick={onOpenUpload}
-              className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              <UploadCloud className="h-3.5 w-3.5" />
-              or upload bank CSV
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              {onLoadMockData && (
+                <button
+                  type="button"
+                  onClick={onLoadMockData}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#3B82F6] hover:underline"
+                >
+                  Load mock data
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenUpload}
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                <UploadCloud className="h-3.5 w-3.5" />
+                Upload bank CSV
+              </button>
+            </div>
           </div>
         </div>
       </div>

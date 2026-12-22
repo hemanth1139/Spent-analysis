@@ -47,6 +47,7 @@ import {
   type InvestmentHolding,
   type InvestmentKind,
 } from './data/investments';
+import { createMockTransactions } from './data/mockData';
 import { HomePage } from './pages/HomePage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -1602,6 +1603,40 @@ export function App({ cloudSession }: AppProps = {}) {
     addToast('CSV exported', `Exported ${transactions.length} categorized transactions.`);
   }, [transactions, addToast]);
 
+  const handleLoadMockData = useCallback(() => {
+    cancelPendingImportSync();
+    if (cloudSession && !cloudSession.isOnline) {
+      addToast('Offline', 'Reconnect before replacing data in Neon Postgres.', 'warning');
+      return;
+    }
+
+    const mockTxs = createMockTransactions();
+    const latestMockMonth = mockTxs[0]?.monthKey ?? 'ALL';
+
+    setTransactions(mockTxs);
+    setRules([]);
+    setCategories(DEFAULT_CATEGORIES);
+    setImportHistory([]);
+    setPendingImport(null);
+    setCsvPresets([]);
+    setSelectedMonth(latestMockMonth);
+
+    if (cloudSession) {
+      runCloudSync(async () => {
+        await clearAllRemoteData(cloudSession.userId);
+        await replaceRemoteCategories(cloudSession.userId, DEFAULT_CATEGORIES);
+        await replaceRemoteRules(cloudSession.userId, []);
+        await upsertRemoteTransactions(cloudSession.userId, mockTxs);
+      }, 'Failed to load mock data');
+    } else {
+      clearAllStoredData();
+      saveTransactions(mockTxs);
+      saveRules([]);
+    }
+
+    addToast('Mock data loaded', 'Cleared previous data/rules and loaded sample months.', 'info');
+  }, [cloudSession, cancelPendingImportSync, runCloudSync, addToast]);
+
   const handleConfirmReset = useCallback(() => {
     cancelPendingImportSync();
     if (cloudSession) {
@@ -1749,6 +1784,7 @@ export function App({ cloudSession }: AppProps = {}) {
               onOpenUncategorized={(month) => handleJumpToUncategorized(month)}
               onOpenInvestments={() => setActivePage('investments')}
               onOpenMonthlyEntry={() => setMonthlyModalOpen(true)}
+              onLoadMockData={handleLoadMockData}
               onOpenUpload={handleOpenUploadModal}
               onOpenAdd={handleOpenAddModal}
             />
@@ -1820,6 +1856,7 @@ export function App({ cloudSession }: AppProps = {}) {
               onExportCSV={handleExportCSV}
               onOpenUpload={handleOpenUploadModal}
               onRequestReset={() => setResetConfirmOpen(true)}
+              onLoadMockData={handleLoadMockData}
               onNotifyError={(title, desc) => addToast(title, desc, 'error')}
             />
           )}

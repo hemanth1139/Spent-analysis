@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   Smartphone,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -69,6 +70,7 @@ export interface SettingsPageProps {
   onExportCSV: () => void;
   onOpenUpload: () => void;
   onRequestReset: () => void;
+  onLoadMockData?: () => void;
   onNotifyError: (title: string, desc?: string) => void;
 }
 
@@ -141,6 +143,7 @@ export function SettingsPage({
   onExportCSV,
   onOpenUpload,
   onRequestReset,
+  onLoadMockData,
   onNotifyError,
 }: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
@@ -1231,6 +1234,22 @@ export function SettingsPage({
                   Categorized transactions sheet
                 </span>
               </button>
+
+              {onLoadMockData && (
+                <button
+                  type="button"
+                  onClick={onLoadMockData}
+                  className="flex flex-col items-start rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-left transition hover:border-blue-300 dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/10"
+                >
+                  <Sparkles className="h-4 w-4 text-[#3B82F6]" />
+                  <span className="mt-2.5 text-xs font-semibold text-[#3B82F6] dark:text-blue-400">
+                    Load Mock Data
+                  </span>
+                  <span className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                    Replace data with sample months
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
