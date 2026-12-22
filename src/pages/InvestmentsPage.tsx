@@ -3,6 +3,7 @@ import {
   Coins,
   Layers,
   Plus,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   X,
@@ -74,6 +75,10 @@ export function InvestmentsPage({
     () => holdings.filter((h) => h.kind === 'mutual_fund'),
     [holdings]
   );
+  const licHoldings = useMemo(
+    () => holdings.filter((h) => h.kind === 'lic'),
+    [holdings]
+  );
 
   const stockTotal = useMemo(
     () =>
@@ -93,7 +98,16 @@ export function InvestmentsPage({
     [mutualFunds, addedByHolding]
   );
 
-  const grandTotal = stockTotal + mfTotal;
+  const licTotal = useMemo(
+    () =>
+      licHoldings.reduce(
+        (sum, h) => sum + h.initialInvested + (addedByHolding.get(h.id) ?? 0),
+        0
+      ),
+    [licHoldings, addedByHolding]
+  );
+
+  const grandTotal = stockTotal + mfTotal + licTotal;
 
   const handleAssign = (tx: Transaction, value: string) => {
     if (!value) return;
@@ -214,16 +228,16 @@ export function InvestmentsPage({
       </div>
 
       {/* Summary Cards */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-1 dark:border-[#2A3346] dark:bg-[#181F2E]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Total invested
           </p>
-          <p className="tabular-nums mt-1.5 text-3xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
+          <p className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl dark:text-slate-100">
             {formatINR(grandTotal)}
           </p>
           <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-            {stocks.length} stocks/ETFs · {mutualFunds.length} mutual funds
+            Stocks, Mutual Funds &amp; LIC
           </p>
         </div>
 
@@ -235,7 +249,7 @@ export function InvestmentsPage({
             {formatINR(stockTotal)}
           </p>
           <p className="tabular-nums mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-            {grandTotal > 0 ? `${((stockTotal / grandTotal) * 100).toFixed(1)}% of portfolio` : '—'}
+            {grandTotal > 0 ? `${((stockTotal / grandTotal) * 100).toFixed(1)}% of total` : '—'}
           </p>
         </div>
 
@@ -247,7 +261,19 @@ export function InvestmentsPage({
             {formatINR(mfTotal)}
           </p>
           <p className="tabular-nums mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-            {grandTotal > 0 ? `${((mfTotal / grandTotal) * 100).toFixed(1)}% of portfolio` : '—'}
+            {grandTotal > 0 ? `${((mfTotal / grandTotal) * 100).toFixed(1)}% of total` : '—'}
+          </p>
+        </div>
+
+        <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:col-span-1 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+            LIC
+          </p>
+          <p className="tabular-nums mt-1.5 text-xl font-bold tracking-tight text-[#3B82F6] sm:text-2xl dark:text-blue-400">
+            {formatINR(licTotal)}
+          </p>
+          <p className="tabular-nums mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+            {grandTotal > 0 ? `${((licTotal / grandTotal) * 100).toFixed(1)}% of total` : '—'}
           </p>
         </div>
       </section>
@@ -314,6 +340,13 @@ export function InvestmentsPage({
                           </option>
                         ))}
                       </optgroup>
+                      <optgroup label="Insurance & LIC">
+                        {licHoldings.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name}
+                          </option>
+                        ))}
+                      </optgroup>
                       <optgroup label="Already counted">
                         <option value={BASELINE_ID}>
                           Already included in starting total
@@ -347,6 +380,9 @@ export function InvestmentsPage({
         {renderHoldingsGroup('Stocks & ETFs', TrendingUp, stocks, stockTotal)}
         {renderHoldingsGroup('Mutual Funds', Layers, mutualFunds, mfTotal)}
       </div>
+
+      {/* Separate LIC Section */}
+      {renderHoldingsGroup('LIC', ShieldCheck, licHoldings, licTotal)}
 
       {/* Add Holding Modal */}
       {addModalOpen && (

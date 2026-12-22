@@ -1,6 +1,6 @@
 import type { Transaction } from '../types';
 
-export type InvestmentKind = 'stock' | 'mutual_fund';
+export type InvestmentKind = 'stock' | 'mutual_fund' | 'lic';
 
 export interface InvestmentHolding {
   id: string;
@@ -63,6 +63,14 @@ export const DEFAULT_INVESTMENT_HOLDINGS: InvestmentHolding[] = [
     kind: 'mutual_fund',
     initialInvested: 1000.0,
   },
+
+  // LIC (Separate from Stocks & Mutual Funds, Baseline: ₹21,232.00)
+  {
+    id: 'lic-policy',
+    name: 'LIC',
+    kind: 'lic',
+    initialInvested: 21232.0,
+  },
 ];
 
 const CUSTOM_INVESTMENTS_KEY = 'kotak-ledger-custom-investments';
@@ -97,7 +105,10 @@ export function getTransactionHoldingId(tx: Transaction): string | null {
 }
 
 export function isInvestmentTransaction(tx: Transaction): boolean {
-  return tx.type === 'DR' && tx.category === 'Investments';
+  return (
+    tx.type === 'DR' &&
+    (tx.category === 'Investments' || tx.category === 'Insurance & LIC')
+  );
 }
 
 export function isUnassignedInvestmentTransaction(tx: Transaction): boolean {
