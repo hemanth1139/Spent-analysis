@@ -17,11 +17,8 @@ import {
   Cell,
   ComposedChart,
   Legend,
-  Line,
-  LineChart,
   Pie,
   PieChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -60,20 +57,6 @@ interface TrendDatum {
   leftOver: number;
 }
 
-interface SavingsDatum {
-  monthKey: string;
-  label: string;
-  savingsRate: number;
-  spent: number;
-  received: number;
-}
-
-interface CategoryTrendDatum {
-  monthKey: string;
-  label: string;
-  amount: number;
-}
-
 interface DonutSlice {
   name: string;
   value: number;
@@ -86,7 +69,7 @@ interface GenericTooltipEntry {
   name?: string;
   value?: number;
   color?: string;
-  payload?: TrendDatum & SavingsDatum & CategoryTrendDatum & DonutSlice;
+  payload?: TrendDatum & DonutSlice;
 }
 
 function SpentReceivedTooltip({
@@ -203,63 +186,6 @@ function DonutTooltip({
   );
 }
 
-function SavingsRateTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: GenericTooltipEntry[];
-  label?: string;
-}) {
-  if (!active || !payload || payload.length === 0) return null;
-  const datum = payload[0]?.payload;
-  if (!datum) return null;
-  const rate = datum.savingsRate;
-
-  return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
-      <p className="font-semibold text-[#0F172A] dark:text-slate-100">{label}</p>
-      <p
-        className={`tabular-nums mt-1 text-sm font-bold ${
-          rate >= 0
-            ? 'text-[#6D28D9] dark:text-[#8B5CF6]'
-            : 'text-[#B91C1C] dark:text-red-400'
-        }`}
-      >
-        {rate > 0 ? '+' : ''}
-        {rate.toFixed(1)}% saved
-      </p>
-      <p className="tabular-nums mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-        Received {formatINR(datum.received, { noDecimals: true })} · Spent{' '}
-        {formatINR(datum.spent, { noDecimals: true })}
-      </p>
-    </div>
-  );
-}
-
-function CategoryTrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: GenericTooltipEntry[];
-  label?: string;
-}) {
-  if (!active || !payload || payload.length === 0) return null;
-  const val = Number(payload[0]?.value ?? 0);
-
-  return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
-      <p className="font-semibold text-[#0F172A] dark:text-slate-100">{label}</p>
-      <p className="tabular-nums mt-1 font-bold text-[#6D28D9] dark:text-[#8B5CF6]">
-        {formatINR(val, { noDecimals: true })}
-      </p>
-    </div>
-  );
-}
-
 export function HomePage({
   transactions,
   categories,
@@ -306,27 +232,6 @@ export function HomePage({
     return (tx: Transaction) =>
       tx.type === 'DR' && !excludedSpendCatNames.has(tx.category);
   }, [excludedSpendCatNames]);
-
-  const spendingCategoryNames = useMemo(() => {
-    const set = new Set<string>();
-    for (const c of categories) {
-      if (c.name !== INCOME_CATEGORY && !c.hidden) set.add(c.name);
-    }
-    for (const tx of transactions) {
-      if (tx.type === 'DR' && tx.category !== INCOME_CATEGORY) {
-        set.add(tx.category);
-      }
-    }
-    return Array.from(set);
-  }, [categories, transactions]);
-
-  const [selectedTrendCategory, setSelectedTrendCategory] = useState<string>('');
-  const activeTrendCategory = useMemo(() => {
-    if (selectedTrendCategory && spendingCategoryNames.includes(selectedTrendCategory)) {
-      return selectedTrendCategory;
-    }
-    return spendingCategoryNames[0] ?? '';
-  }, [selectedTrendCategory, spendingCategoryNames]);
 
   const monthTxs = useMemo(() => {
     if (selectedMonth === 'ALL') return transactions;
@@ -439,43 +344,7 @@ export function HomePage({
       .slice(-trendLimit);
   }, [transactions, trendLimit, countsAsSpend]);
 
-  // 3. Line: Savings rate by month = (Received - Spent) / Received * 100 (skip Received === 0)
-  const savingsRateData = useMemo<SavingsDatum[]>(() => {
-    return monthlyTrendData
-      .filter((d) => d.received > 0)
-      .map((d) => ({
-        monthKey: d.monthKey,
-        label: d.label,
-        spent: d.spent,
-        received: d.received,
-        savingsRate: ((d.received - d.spent) / d.received) * 100,
-      }));
-  }, [monthlyTrendData]);
-
-  // 4. Category trend: selected category amount by month
-  const categoryTrendData = useMemo<CategoryTrendDatum[]>(() => {
-    if (!activeTrendCategory) return [];
-    const monthKeys = [...availableMonths].sort((a, b) => a.localeCompare(b)).slice(-trendLimit);
-    const byMonth = new Map<string, number>();
-    for (const tx of transactions) {
-      if (tx.type === 'DR' && tx.category === activeTrendCategory) {
-        byMonth.set(tx.monthKey, (byMonth.get(tx.monthKey) ?? 0) + tx.amount);
-      }
-    }
-    return monthKeys.map((monthKey) => ({
-      monthKey,
-      label: formatMonthShort(monthKey),
-      amount: Math.round(byMonth.get(monthKey) ?? 0),
-    }));
-  }, [activeTrendCategory, availableMonths, transactions, trendLimit]);
-
-  const categoryTrendAvg = useMemo(() => {
-    if (categoryTrendData.length === 0) return 0;
-    const sum = categoryTrendData.reduce((s, d) => s + d.amount, 0);
-    return sum / categoryTrendData.length;
-  }, [categoryTrendData]);
-
-  // 5. Biggest changes vs previous saved month (hidden for All Time)
+  // Biggest changes vs previous saved month (hidden for All Time)
   const biggestChanges = useMemo(() => {
     if (!prevMonthKey || selectedMonth === 'ALL') return [];
 
@@ -924,154 +793,6 @@ export function HomePage({
                     maxBarSize={24}
                   />
                 </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Row 2: 3. Savings Rate Line + 4. Category Trend */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
-        {/* 3. Line: Savings rate by month */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Savings rate
-            </h2>
-            {hasMultipleMonths && (
-              <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-                % of money received
-              </span>
-            )}
-          </div>
-
-          {!hasMultipleMonths ? (
-            <div className="flex h-[220px] items-center justify-center text-center">
-              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-                Add one more month to see trends
-              </p>
-            </div>
-          ) : savingsRateData.length < 2 ? (
-            <div className="flex h-[220px] items-center justify-center text-center">
-              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-                Enter Money received for at least 2 months to see savings rate
-              </p>
-            </div>
-          ) : (
-            <div className="h-[220px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={savingsRateData}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => `${Math.round(v)}%`}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <ReferenceLine y={0} stroke={axisTickColor} strokeDasharray="3 3" />
-                  <Tooltip content={<SavingsRateTooltip />} />
-                  <Line
-                    type="monotone"
-                    dataKey="savingsRate"
-                    name="Savings rate"
-                    stroke={violetColor}
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: violetColor }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
-
-        {/* 4. Category trend */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-                Category trend
-              </h2>
-              {categoryTrendAvg > 0 && (
-                <span className="tabular-nums text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                  Avg: {formatINR(categoryTrendAvg, { noDecimals: true })}/mo
-                </span>
-              )}
-            </div>
-            {hasMultipleMonths && spendingCategoryNames.length > 0 && (
-              <select
-                aria-label="Select category for trend"
-                value={activeTrendCategory}
-                onChange={(e) => setSelectedTrendCategory(e.target.value)}
-                className="min-h-[38px] max-w-[200px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
-              >
-                {spendingCategoryNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {!hasMultipleMonths ? (
-            <div className="flex h-[220px] items-center justify-center text-center">
-              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-                Add one more month to see trends
-              </p>
-            </div>
-          ) : (
-            <div className="h-[220px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={categoryTrendData}
-                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => formatINRShort(v)}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<CategoryTrendTooltip />} />
-                  {categoryTrendAvg > 0 && (
-                    <ReferenceLine
-                      y={categoryTrendAvg}
-                      stroke={axisTickColor}
-                      strokeDasharray="5 5"
-                      strokeOpacity={0.7}
-                      label={{
-                        value: `Avg ${formatINRShort(categoryTrendAvg)}`,
-                        position: 'insideTopRight',
-                        fill: axisTickColor,
-                        fontSize: 10,
-                      }}
-                    />
-                  )}
-                  <Bar
-                    dataKey="amount"
-                    name={activeTrendCategory}
-                    fill={violetColor}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={28}
-                  />
-                </BarChart>
               </ResponsiveContainer>
             </div>
           )}
