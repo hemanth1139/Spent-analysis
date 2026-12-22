@@ -11,8 +11,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export const CATEGORY_COLOR_PALETTE = [
   '#10b981', // emerald
   '#06b6d4', // cyan
-  '#6d28d9', // violet light
-  '#8b5cf6', // violet dark
+  '#d4af37', // gold
+  '#b8860b', // bronze
   '#6366f1', // indigo
   '#d946ef', // fuchsia
   '#ec4899', // pink

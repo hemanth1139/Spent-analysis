@@ -57,7 +57,7 @@ const TABS: Array<{
 ];
 
 const ALLOCATION_META: Record<InvestmentKind, { label: string; color: string }> = {
-  stock: { label: 'Stocks', color: '#6D28D9' },
+  stock: { label: 'Stocks', color: '#B8860B' },
   mutual_fund: { label: 'Mutual Funds', color: '#047857' },
   lic: { label: 'LIC', color: '#D97706' },
 };
@@ -183,7 +183,7 @@ export function InvestmentsPage({
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5B21B6] sm:min-h-9 dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] sm:min-h-9 dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
         >
           <Plus className="h-4 w-4" />
           Add {activeTab === 'stock' ? 'stock' : activeTab === 'mutual_fund' ? 'fund' : 'LIC'}
@@ -192,9 +192,9 @@ export function InvestmentsPage({
 
       {/* Summary Cards (equal height) */}
       <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-3">
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-            <TrendingUp className="h-3.5 w-3.5 text-[#6D28D9] dark:text-[#8B5CF6]" />
+            <TrendingUp className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
             Stocks
           </div>
           <p className="tabular-nums mt-1.5 text-xl font-bold text-[#0F172A] dark:text-slate-100">
@@ -202,7 +202,7 @@ export function InvestmentsPage({
           </p>
         </div>
 
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
             <Layers className="h-3.5 w-3.5 text-[#047857] dark:text-emerald-400" />
             Mutual Funds
@@ -212,7 +212,7 @@ export function InvestmentsPage({
           </p>
         </div>
 
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
             LIC Paid (Separate)
@@ -225,7 +225,7 @@ export function InvestmentsPage({
 
       {/* Asset Allocation Bar */}
       {grandTotal > 0 && (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h3 className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
               Asset allocation
@@ -234,7 +234,7 @@ export function InvestmentsPage({
               Total {formatINR(grandTotal, { noDecimals: true })}
             </span>
           </div>
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#0F1420]">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#0C0B09]">
             {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
               const total = kind === 'stock' ? stockTotal : kind === 'mutual_fund' ? mfTotal : licTotal;
               const pct = grandTotal > 0 ? (total / grandTotal) * 100 : 0;
@@ -279,7 +279,7 @@ export function InvestmentsPage({
       <div
         role="tablist"
         aria-label="Investment tabs"
-        className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#2A3346]"
+        className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#2B261C]"
       >
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -293,16 +293,16 @@ export function InvestmentsPage({
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:min-h-9 ${
                 isActive
-                  ? 'bg-[#6D28D9] text-white dark:bg-[#8B5CF6]'
-                  : 'border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0F172A] dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-400 dark:hover:text-slate-100'
+                  ? 'bg-[#D4AF37] text-[#1C1503] dark:bg-[#E7C86A] dark:text-[#1C1503]'
+                  : 'border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0F172A] dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <span>{tab.label}</span>
               <span
                 className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#F8FAFC] text-[#64748B] dark:bg-[#0F1420] dark:text-slate-400'
+                    ? 'bg-[#1C1503]/15 text-[#1C1503]'
+                    : 'bg-[#F8FAFC] text-[#64748B] dark:bg-[#0C0B09] dark:text-slate-400'
                 }`}
               >
                 {count}
@@ -313,13 +313,13 @@ export function InvestmentsPage({
       </div>
 
       {/* Entries List */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
         {tabItems.length === 0 ? (
           <p className="py-8 text-center text-xs text-[#64748B] dark:text-slate-400">
             {currentTabMeta.emptyText}
           </p>
         ) : (
-          <div className="divide-y divide-[#E2E8F0] dark:divide-[#2A3346]">
+          <div className="divide-y divide-[#E2E8F0] dark:divide-[#2B261C]">
             {tabItems.map((item) => {
               const isExpanded = expandedId === item.id;
               const contribs = sortedContributions(item);
@@ -352,7 +352,7 @@ export function InvestmentsPage({
                         onClick={() => openContribModal(item)}
                         aria-label={`Add contribution to ${item.name}`}
                         title="Add contribution"
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#6D28D9]/40 bg-violet-50 text-[#6D28D9] transition hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#8B5CF6] dark:hover:bg-[#8B5CF6]/25 sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0"
+                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#C9A22E]/40 bg-[#F5ECD2] text-[#8A6D1F] transition hover:bg-[#EBDFC0] dark:border-[#E7C86A]/40 dark:bg-[#E7C86A]/15 dark:text-[#E7C86A] dark:hover:bg-[#E7C86A]/25 sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -360,7 +360,7 @@ export function InvestmentsPage({
                         type="button"
                         onClick={() => openEditModal(item)}
                         aria-label={`Edit ${item.name}`}
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2A3346] dark:text-slate-400 dark:hover:bg-[#2A3346]/60 dark:hover:text-white"
+                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2B261C] dark:text-slate-400 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -368,7 +368,7 @@ export function InvestmentsPage({
                         type="button"
                         onClick={() => onDeleteInvestment(item.id)}
                         aria-label={`Delete ${item.name}`}
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2A3346] dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2B261C] dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -376,7 +376,7 @@ export function InvestmentsPage({
                   </div>
 
                   {isExpanded && (
-                    <div className="mb-3 ml-5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#2A3346] dark:bg-[#0F1420]">
+                    <div className="mb-3 ml-5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#2B261C] dark:bg-[#0C0B09]">
                       <div className="mb-2 flex items-center justify-between">
                         <p className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase dark:text-slate-400">
                           Contribution history
@@ -384,7 +384,7 @@ export function InvestmentsPage({
                         <button
                           type="button"
                           onClick={() => openContribModal(item)}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[11px] font-semibold text-[#1C1503] transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
                         >
                           <Plus className="h-3 w-3" />
                           Add
@@ -400,7 +400,7 @@ export function InvestmentsPage({
                           {contribs.map((c) => (
                             <div
                               key={c.id}
-                              className="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs dark:bg-[#181F2E]"
+                              className="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs dark:bg-[#16140F]"
                             >
                               <span className="tabular-nums text-[#475569] dark:text-slate-300">
                                 {formatDateDisplay(c.date)}
@@ -413,7 +413,7 @@ export function InvestmentsPage({
                                   type="button"
                                   onClick={() => openContribModal(item, c)}
                                   aria-label={`Edit contribution on ${formatDateDisplay(c.date)}`}
-                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-[#2A3346]/60 dark:hover:text-white"
+                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
                                 >
                                   <Edit3 className="h-3 w-3" />
                                 </button>
@@ -442,7 +442,7 @@ export function InvestmentsPage({
       {/* Add / Edit Holding Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px] dark:bg-black/70">
-          <div className="animate-modal w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="animate-modal w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2B261C] dark:bg-[#16140F]">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
                 {editingItem ? `Edit ${editingItem.name}` : `Add ${currentTabMeta.label}`}
@@ -451,7 +451,7 @@ export function InvestmentsPage({
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2A3346]/60"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2B261C]/60"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -467,7 +467,7 @@ export function InvestmentsPage({
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
                 />
               </div>
 
@@ -483,30 +483,30 @@ export function InvestmentsPage({
                   min="0"
                   value={formAmount}
                   onChange={(e) => setFormAmount(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
                 />
               </div>
 
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-slate-300">
-                  <CalendarDays className="h-3.5 w-3.5 text-[#6D28D9] dark:text-[#8B5CF6]" />
+                  <CalendarDays className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
                   Date
                 </label>
                 <input
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
                 />
               </div>
 
               {!editingItem && /^\d{4}-\d{2}-\d{2}$/.test(formDate) && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#475569] transition hover:border-[#6D28D9]/50 dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-300">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#475569] transition hover:border-[#C9A22E]/50 dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={syncToMonth}
                     onChange={(e) => setSyncToMonth(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#6D28D9] dark:accent-[#8B5CF6]"
+                    className="mt-0.5 h-4 w-4 accent-[#C9A22E] dark:accent-[#E7C86A]"
                   />
                   <span>
                     Also add this amount to{' '}
@@ -522,13 +522,13 @@ export function InvestmentsPage({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2A3346] dark:text-slate-300 dark:hover:bg-[#2A3346]/40"
+                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2B261C] dark:text-slate-300 dark:hover:bg-[#2B261C]/40"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-[#6D28D9] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+                  className="min-h-[44px] rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-semibold text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
                 >
                   {editingItem ? 'Save' : 'Add'}
                 </button>
@@ -541,7 +541,7 @@ export function InvestmentsPage({
       {/* Contribution Add/Edit Modal */}
       {contribModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px] dark:bg-black/70">
-          <div className="animate-modal w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2A3346] dark:bg-[#181F2E]">
+          <div className="animate-modal w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2B261C] dark:bg-[#16140F]">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
                 {contribModal.editing ? 'Edit contribution' : 'Add contribution'}
@@ -550,7 +550,7 @@ export function InvestmentsPage({
                 type="button"
                 onClick={() => setContribModal(null)}
                 aria-label="Close modal"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2A3346]/60"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2B261C]/60"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -574,7 +574,7 @@ export function InvestmentsPage({
                   autoFocus
                   value={contribAmount}
                   onChange={(e) => setContribAmount(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
                 />
               </div>
               <div>
@@ -586,7 +586,7 @@ export function InvestmentsPage({
                   required
                   value={contribDate}
                   onChange={(e) => setContribDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#6D28D9] dark:border-[#2A3346] dark:bg-[#0F1420] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
                 />
               </div>
 
@@ -594,13 +594,13 @@ export function InvestmentsPage({
                 <button
                   type="button"
                   onClick={() => setContribModal(null)}
-                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2A3346] dark:text-slate-300 dark:hover:bg-[#2A3346]/40"
+                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2B261C] dark:text-slate-300 dark:hover:bg-[#2B261C]/40"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-[#6D28D9] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+                  className="min-h-[44px] rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-semibold text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
                 >
                   {contribModal.editing ? 'Save' : 'Add'}
                 </button>

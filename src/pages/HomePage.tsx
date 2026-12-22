@@ -85,7 +85,7 @@ function SpentReceivedTooltip({
   const leftOver = datum?.leftOver ?? 0;
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
       <p className="mb-1.5 font-semibold text-[#0F172A] dark:text-slate-100">
         {label}
       </p>
@@ -108,7 +108,7 @@ function SpentReceivedTooltip({
           </div>
         ))}
         {datum && (
-          <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2A3346]">
+          <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2B261C]">
             <span className="text-[#475569] dark:text-slate-300">
               {leftOver < 0 ? 'Overspent by' : 'Left over'}
             </span>
@@ -144,7 +144,7 @@ function DonutTooltip({
   const isOther = slice.name === 'Other' && otherItems && otherItems.length > 0;
 
   return (
-    <div className="max-w-[220px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+    <div className="max-w-[220px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
       <div className="flex items-center gap-2">
         <span
           className="h-2.5 w-2.5 rounded-full"
@@ -161,7 +161,7 @@ function DonutTooltip({
         </span>
       </p>
       {isOther && (
-        <div className="mt-1.5 space-y-1 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2A3346]">
+        <div className="mt-1.5 space-y-1 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2B261C]">
           {otherItems.map((item) => (
             <div
               key={item.name}
@@ -277,7 +277,7 @@ export function HomePage({
       .map(([name, value]) => ({
         name,
         value,
-        color: categoryColorMap.get(name) ?? '#6D28D9',
+        color: categoryColorMap.get(name) ?? '#C9A22E',
       }))
       .sort((a, b) => b.value - a.value);
 
@@ -339,7 +339,7 @@ export function HomePage({
       .map(([name, value]) => ({
         name,
         value: Math.round(value),
-        color: categoryColorMap.get(name) ?? '#6D28D9',
+        color: categoryColorMap.get(name) ?? '#C9A22E',
       }))
       .sort((a, b) => b.value - a.value);
   }, [transactions, countsAsSpend, categoryColorMap]);
@@ -357,8 +357,8 @@ export function HomePage({
   if (transactions.length === 0) {
     return (
       <div className="mx-auto max-w-lg py-12 sm:py-20">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white px-6 py-12 text-center dark:border-[#2A3346] dark:bg-[#181F2E]">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50 text-[#6D28D9] dark:bg-[#8B5CF6]/15 dark:text-[#8B5CF6]">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white px-6 py-12 text-center dark:border-[#2B261C] dark:bg-[#16140F]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5ECD2] text-[#8A6D1F] dark:bg-[#E7C86A]/15 dark:text-[#E7C86A]">
             <CalendarPlus className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-lg font-semibold text-[#0F172A] dark:text-slate-100">
@@ -371,7 +371,7 @@ export function HomePage({
             <button
               type="button"
               onClick={onOpenMonthlyEntry}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-6 py-2.5 text-sm font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
             >
               <CalendarPlus className="h-4 w-4" />
               Add this month
@@ -382,15 +382,15 @@ export function HomePage({
     );
   }
 
-  const spentColor = isDark ? '#EF4444' : '#B91C1C';
-  const receivedColor = isDark ? '#10B981' : '#047857';
+  const spentColor = isDark ? '#E7C86A' : '#B8860B';
+  const receivedColor = isDark ? '#34D399' : '#047857';
   const axisTickColor = isDark ? '#94A3B8' : '#64748B';
-  const gridColor = isDark ? '#2A3346' : '#E2E8F0';
+  const gridColor = isDark ? '#2B261C' : '#E2E8F0';
 
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Wealth-in-spend toggle (month selector lives in the top header) */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 dark:border-[#2A3346] dark:bg-[#181F2E]">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 dark:border-[#2B261C] dark:bg-[#16140F]">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
             Include Investments &amp; LIC in Spent
@@ -409,12 +409,12 @@ export function HomePage({
           onClick={onToggleWealthInSpent}
           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
             includeWealthInSpent
-              ? 'bg-[#6D28D9] dark:bg-[#8B5CF6]'
-              : 'bg-slate-300 dark:bg-[#2A3346]'
+              ? 'bg-[#D4AF37] dark:bg-[#E7C86A]'
+              : 'bg-slate-300 dark:bg-[#2B261C]'
           }`}
         >
           <span
-            className="inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform"
+            className="inline-block h-[18px] w-[18px] rounded-full bg-[#1C1503] shadow transition-transform"
             style={{
               transform: includeWealthInSpent
                 ? 'translateX(22px)'
@@ -426,7 +426,7 @@ export function HomePage({
 
       {/* Summary Tiles: 4 equal KPI cards */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Spent
           </p>
@@ -472,7 +472,7 @@ export function HomePage({
           )}
         </div>
 
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
             Received
           </p>
@@ -481,7 +481,7 @@ export function HomePage({
           </p>
         </div>
 
-        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <div className="h-full rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
           {leftOver >= 0 ? (
             <>
               <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
@@ -506,11 +506,11 @@ export function HomePage({
         <button
           type="button"
           onClick={onOpenInvestments}
-          className="flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#6D28D9] sm:p-5 dark:border-[#2A3346] dark:bg-[#181F2E] dark:hover:border-[#8B5CF6]"
+          className="flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:border-[#C9A22E] sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F] dark:hover:border-[#E7C86A]"
         >
           <div className="flex w-full items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-              <TrendingUp className="h-3.5 w-3.5 text-[#6D28D9] dark:text-[#8B5CF6]" />
+              <TrendingUp className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
               Invested
             </span>
             <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" />
@@ -531,7 +531,7 @@ export function HomePage({
       {/* Row 1: 1. Donut + 2. Spent vs Received Bars */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         {/* 1. Donut: Spending by category (Top 5 + Other, total in centre) */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
               Spending by category
@@ -626,7 +626,7 @@ export function HomePage({
                       </div>
 
                       {isOtherExpandable && otherExpanded && (
-                        <div className="ml-4.5 mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-[#2A3346]">
+                        <div className="ml-4.5 mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-[#2B261C]">
                           {otherItems.map((item) => (
                             <div
                               key={item.name}
@@ -655,7 +655,7 @@ export function HomePage({
         </section>
 
         {/* 2. Spending by category — all recorded months */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
               Spending by category
@@ -701,7 +701,7 @@ export function HomePage({
                         | undefined;
                       if (!row) return null;
                       return (
-                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2A3346] dark:bg-[#181F2E]">
+                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
                           <div className="flex items-center gap-2">
                             <span
                               className="h-2.5 w-2.5 rounded-full"
@@ -736,7 +736,7 @@ export function HomePage({
       </div>
 
       {/* 3. Bars: Spent vs Received by month */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2A3346] dark:bg-[#181F2E]">
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
               Spent vs Received

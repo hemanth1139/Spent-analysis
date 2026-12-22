@@ -794,7 +794,7 @@ export function App({ cloudSession }: AppProps = {}) {
   }, [cloudSession, runCloudSync, addToast]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0F1420] dark:text-slate-100">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0C0B09] dark:text-slate-100">
       <Sidebar
         activePage={activePage}
         onNavigate={navigate}
@@ -807,12 +807,12 @@ export function App({ cloudSession }: AppProps = {}) {
       />
 
       <div className="flex min-h-screen flex-col lg:pl-[220px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-[#2A3346] dark:bg-[#0F1420]/90">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-[#2B261C] dark:bg-[#0C0B09]/90">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setTabletMenuOpen(true)}
-              className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A] md:inline-flex lg:hidden dark:text-slate-400 dark:hover:bg-[#181F2E] dark:hover:text-white"
+              className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A] md:inline-flex lg:hidden dark:text-slate-400 dark:hover:bg-[#16140F] dark:hover:text-white"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -828,7 +828,7 @@ export function App({ cloudSession }: AppProps = {}) {
                 aria-label="Select month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="h-9 max-w-[7.5rem] rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs font-semibold text-[#0F172A] outline-none transition focus:border-[#6D28D9] sm:max-w-none sm:px-2.5 dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-100 dark:focus:border-[#8B5CF6]"
+                className="h-9 max-w-[7.5rem] rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs font-semibold text-[#0F172A] outline-none transition focus:border-[#C9A22E] sm:max-w-none sm:px-2.5 dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-100 dark:focus:border-[#E7C86A]"
               >
                 <option value="ALL">All Time</option>
                 {availableMonths.map((m) => (
@@ -840,7 +840,7 @@ export function App({ cloudSession }: AppProps = {}) {
               <button
                 type="button"
                 onClick={() => setActivePage('monthly')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6D28D9] px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5B21B6] dark:bg-[#8B5CF6] dark:hover:bg-[#7C3AED]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
               >
                 <PencilLine className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Edit month</span>
@@ -853,7 +853,7 @@ export function App({ cloudSession }: AppProps = {}) {
             <div className="flex items-center gap-2">
               <span
                 title={cloudSession.email}
-                className="hidden max-w-[180px] truncate rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] sm:inline-block dark:bg-[#181F2E] dark:text-slate-300"
+                className="hidden max-w-[180px] truncate rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] sm:inline-block dark:bg-[#16140F] dark:text-slate-300"
               >
                 {cloudSession.email}
               </span>
@@ -862,7 +862,7 @@ export function App({ cloudSession }: AppProps = {}) {
                 onClick={() => void cloudSession.onSignOut()}
                 aria-label="Sign out"
                 title="Sign out"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] shadow-2xs transition hover:bg-[#F8FAFC] hover:text-[#0F172A] md:h-9 md:w-9 md:min-h-0 md:min-w-0 dark:border-[#2A3346] dark:bg-[#181F2E] dark:text-slate-300 dark:hover:bg-[#2A3346]/60 dark:hover:text-white"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] shadow-2xs transition hover:bg-[#F8FAFC] hover:text-[#0F172A] md:h-9 md:w-9 md:min-h-0 md:min-w-0 dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-300 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
               >
                 <LogOut className="h-4 w-4" />
               </button>

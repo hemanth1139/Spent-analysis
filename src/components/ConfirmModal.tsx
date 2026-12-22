@@ -32,7 +32,7 @@ export function ConfirmModal({
       onClick={onCancel}
     >
       <div
-        className="animate-modal w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-[#1E293B]"
+        className="animate-modal w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl dark:border-[#2B261C] dark:bg-[#171410]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -61,7 +61,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1F1B13] dark:hover:text-slate-200"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -72,17 +72,17 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-[#2B261C] dark:text-slate-200 dark:hover:bg-[#1F1B13]"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               destructive
-                ? 'bg-[#B91C1C] hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500'
-                : 'bg-[#2563EB] hover:bg-blue-700'
+                ? 'bg-[#B91C1C] text-white hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500'
+                : 'bg-[#D4AF37] text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]'
             }`}
           >
             {confirmLabel}

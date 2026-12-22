@@ -10,25 +10,25 @@ const variantConfig = {
   success: {
     icon: CheckCircle2,
     classes:
-      'border-emerald-200 bg-white text-slate-900 dark:border-emerald-800/70 dark:bg-slate-900 dark:text-slate-100',
+      'border-emerald-200 bg-white text-slate-900 dark:border-emerald-800/70 dark:bg-[#16140F] dark:text-slate-100',
     iconColor: 'text-emerald-600 dark:text-emerald-400',
   },
   info: {
     icon: Info,
     classes:
-      'border-sky-200 bg-white text-slate-900 dark:border-sky-800/70 dark:bg-slate-900 dark:text-slate-100',
+      'border-sky-200 bg-white text-slate-900 dark:border-sky-800/70 dark:bg-[#16140F] dark:text-slate-100',
     iconColor: 'text-sky-600 dark:text-sky-400',
   },
   warning: {
     icon: AlertTriangle,
     classes:
-      'border-amber-200 bg-white text-slate-900 dark:border-amber-800/70 dark:bg-slate-900 dark:text-slate-100',
+      'border-amber-200 bg-white text-slate-900 dark:border-amber-800/70 dark:bg-[#16140F] dark:text-slate-100',
     iconColor: 'text-amber-600 dark:text-amber-400',
   },
   error: {
     icon: XCircle,
     classes:
-      'border-rose-200 bg-white text-slate-900 dark:border-rose-800/70 dark:bg-slate-900 dark:text-slate-100',
+      'border-rose-200 bg-white text-slate-900 dark:border-rose-800/70 dark:bg-[#16140F] dark:text-slate-100',
     iconColor: 'text-rose-600 dark:text-rose-400',
   },
 };
@@ -61,7 +61,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1F1B13] dark:hover:text-slate-200"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />
