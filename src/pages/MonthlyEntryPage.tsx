@@ -1,8 +1,48 @@
 import { Calendar, Check, Copy, Pencil, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCategoryDirection } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
 import { formatINR, formatMonthLabel, getPreviousMonthKey, getTodayISO } from '../utils/format';
+
+const CATEGORY_DOT_CLASS: Record<string, string> = {
+  'Food & Dining': 'bg-cat-food',
+  Groceries: 'bg-cat-groceries',
+  'Transportation & Travel': 'bg-cat-transport',
+  'Education & College': 'bg-cat-education',
+  'Entertainment & Subscriptions': 'bg-cat-entertainment',
+  'Mobile & Internet': 'bg-cat-mobile',
+  'Pharmacy & Healthcare': 'bg-expense',
+  'Online Shopping': 'bg-cashback',
+  Investments: 'bg-stocks',
+  'Personal Care': 'bg-lic',
+  'Family & Friends': 'bg-cat-food',
+  'Other Bills': 'bg-fg-subtle',
+  'Service & Account Charges': 'bg-fg-muted',
+  Insurance: 'bg-lic',
+  Miscellaneous: 'bg-fg-subtle',
+  'Cashback Earned': 'bg-cashback',
+  'Pocket Money': 'bg-income',
+  Scholarship: 'bg-mf',
+  Freelancing: 'bg-stocks',
+  'Gifts Received': 'bg-lic',
+  'Other Income': 'bg-income',
+  'Income / Credits': 'bg-income',
+};
+
+const RECURRING_BILL_CATEGORIES = new Set([
+  'Mobile & Internet',
+  'Entertainment & Subscriptions',
+  'Insurance',
+  'Other Bills',
+  'Education & College',
+  'Service & Account Charges',
+]);
+
+const QUICK_PRESETS = [100, 250, 500] as const;
+
+function getCategoryDotClass(categoryName: string): string {
+  return CATEGORY_DOT_CLASS[categoryName] ?? 'bg-fg-subtle';
+}
 
 interface MonthlyEntryPageProps {
   categories: CategoryDef[];
@@ -49,6 +89,17 @@ export function MonthlyEntryPage({
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   // Override inputs: absolute new totals per category (edit-total mode)
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [focusedCat, setFocusedCat] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   const savedMonths = useMemo(() => {
     const set = new Set<string>();
@@ -61,6 +112,15 @@ export function MonthlyEntryPage({
   const savedAmounts = useMemo(
     () => getSavedAmountsForMonth(monthKey, transactions),
     [monthKey, transactions]
+  );
+
+  const prevMonthKey = /^\d{4}-\d{2}$/.test(monthKey)
+    ? getPreviousMonthKey(monthKey, 1)
+    : '';
+
+  const prevSavedAmounts = useMemo(
+    () => (prevMonthKey ? getSavedAmountsForMonth(prevMonthKey, transactions) : {}),
+    [prevMonthKey, transactions]
   );
 
   // Show visible categories + any hidden category that already has a saved amount in this month
@@ -83,7 +143,7 @@ export function MonthlyEntryPage({
     return (savedAmounts[catName] ?? 0) + parsePositive(amounts[catName]);
   };
 
-  const isDirty = useMemo(() => {
+  const hasAnyEdit = useMemo(() => {
     const hasAdd = Object.values(amounts).some((v) => parsePositive(v) > 0);
     const hasOverride = Object.entries(overrides).some(([k, v]) => {
       const t = v.trim() === '' ? 0 : Number(v);
@@ -94,9 +154,9 @@ export function MonthlyEntryPage({
   }, [amounts, overrides, savedAmounts]);
 
   useEffect(() => {
-    onDirtyChange?.(isDirty);
+    onDirtyChange?.(hasAnyEdit);
     return () => onDirtyChange?.(false);
-  }, [isDirty, onDirtyChange]);
+  }, [hasAnyEdit, onDirtyChange]);
 
   const {
     addingSpent,
@@ -130,16 +190,21 @@ export function MonthlyEntryPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amounts, overrides, expenseCategories, incomeCategories, savedAmounts]);
 
-  const prevMonthKey = /^\d{4}-\d{2}$/.test(monthKey)
-    ? getPreviousMonthKey(monthKey, 1)
-    : '';
   const hasPrevMonthData = useMemo(
-    () => Boolean(prevMonthKey) && transactions.some((tx) => tx.monthKey === prevMonthKey),
-    [prevMonthKey, transactions]
+    () => Object.values(prevSavedAmounts).some((amt) => amt > 0),
+    [prevSavedAmounts]
+  );
+
+  const hasPrevFixedBills = useMemo(
+    () =>
+      Object.entries(prevSavedAmounts).some(
+        ([cat, amt]) => RECURRING_BILL_CATEGORIES.has(cat) && amt > 0
+      ),
+    [prevSavedAmounts]
   );
 
   const confirmDiscardIfDirty = (): boolean => {
-    if (!isDirty) return true;
+    if (!hasAnyEdit) return true;
     return window.confirm(
       'You have unsaved changes. Discard them and continue?'
     );
@@ -156,12 +221,30 @@ export function MonthlyEntryPage({
   const handleCopyFromLastMonth = () => {
     if (!prevMonthKey) return;
     if (!confirmDiscardIfDirty()) return;
-    const prevSaved = getSavedAmountsForMonth(prevMonthKey, transactions);
     const copied: Record<string, string> = {};
-    for (const [cat, amt] of Object.entries(prevSaved)) {
+    for (const [cat, amt] of Object.entries(prevSavedAmounts)) {
       if (amt > 0) copied[cat] = String(amt);
     }
     setAmounts(copied);
+    setOverrides({});
+  };
+
+  const handleCopyFixedBills = () => {
+    if (!prevMonthKey) return;
+    const nextAmounts = { ...amounts };
+    const nextOverrides = { ...overrides };
+    for (const [cat, amt] of Object.entries(prevSavedAmounts)) {
+      if (RECURRING_BILL_CATEGORIES.has(cat) && amt > 0) {
+        nextAmounts[cat] = String(amt);
+        delete nextOverrides[cat];
+      }
+    }
+    setAmounts(nextAmounts);
+    setOverrides(nextOverrides);
+  };
+
+  const handleResetEdits = () => {
+    setAmounts({});
     setOverrides({});
   };
 
@@ -183,6 +266,18 @@ export function MonthlyEntryPage({
       delete next[catName];
       return next;
     });
+  };
+
+  const handleAddPreset = (catName: string, preset: number) => {
+    const overriding = catName in overrides;
+    if (overriding) {
+      const cur = Number(overrides[catName]);
+      const base = Number.isFinite(cur) && cur >= 0 ? cur : 0;
+      setOverrides((prev) => ({ ...prev, [catName]: String(base + preset) }));
+    } else {
+      const base = parsePositive(amounts[catName]);
+      setAmounts((prev) => ({ ...prev, [catName]: String(base + preset) }));
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -222,40 +317,68 @@ export function MonthlyEntryPage({
 
     setAmounts({});
     setOverrides({});
+    setFocusedCat(null);
+    setJustSaved(true);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      savedTimerRef.current = null;
+    }, 1500);
     onSaveMonth(monthKey, entries);
   };
 
   const renderCategoryRow = (cat: CategoryDef) => {
     const saved = savedAmounts[cat.name] ?? 0;
+    const lastMo = prevSavedAmounts[cat.name] ?? 0;
     const overriding = cat.name in overrides;
+    const addedVal = parsePositive(amounts[cat.name]);
+    const nextTotal = effectiveTotal(cat.name);
+    const showPreview = overriding ? nextTotal !== saved : addedVal > 0;
+    const isFocused = focusedCat === cat.name;
+
     return (
       <div
         key={cat.id}
-        className="flex flex-col gap-2.5 border-b border-[#F8FAFC] py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 dark:border-[#0C0B09]"
+        className="flex min-h-[44px] flex-col gap-2 rounded-lg px-3 py-2.5 transition-colors odd:bg-surface-hover/25 hover:bg-surface-hover/60 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
       >
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 sm:pt-1.5">
           <div className="flex items-center gap-2.5">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: cat.color }}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${getCategoryDotClass(cat.name)}`}
             />
-            <span className="truncate text-xs font-medium text-[#0F172A] sm:text-sm dark:text-slate-100">
+            <span className="truncate text-xs font-medium text-fg sm:text-sm">
               {cat.name}
             </span>
           </div>
-          {saved > 0 && (
-            <div className="tabular-nums mt-0.5 flex items-center gap-1.5 pl-5 text-[11px] text-[#64748B] dark:text-slate-400">
-              <span>
-                Saved: {formatINR(saved, { noDecimals: true })}
-                {overriding && ' → editing total'}
-              </span>
-              {!overriding && (
+          {(saved > 0 || lastMo > 0 || overriding) && (
+            <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-1.5 pl-5 text-[11px] text-fg-muted">
+              {saved > 0 && (
+                <span>
+                  Saved:{' '}
+                  <span className="privacy-amount">
+                    {formatINR(saved, { noDecimals: true })}
+                  </span>
+                  {overriding && ' → editing total'}
+                </span>
+              )}
+              {saved > 0 && lastMo > 0 && <span aria-hidden="true">·</span>}
+              {lastMo > 0 && (
+                <span>
+                  Last mo:{' '}
+                  <span className="privacy-amount">
+                    {formatINR(lastMo, { noDecimals: true })}
+                  </span>
+                </span>
+              )}
+              {saved > 0 && !overriding && (
                 <button
                   type="button"
                   onClick={() => startEditTotal(cat.name)}
                   aria-label={`Edit total for ${cat.name}`}
                   title="Overwrite saved total"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F5ECD2] hover:text-[#8A6D1F] dark:text-slate-400 dark:hover:bg-[#E7C86A]/15 dark:hover:text-[#E7C86A]"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
@@ -264,12 +387,37 @@ export function MonthlyEntryPage({
           )}
         </div>
 
-        {renderAmountInput(
-          cat.name,
-          overriding
-            ? `Set total for ${cat.name}`
-            : `Add amount for ${cat.name}`
-        )}
+        <div className="flex w-full shrink-0 flex-col items-stretch sm:w-auto sm:items-end">
+          <div className="flex items-center gap-2">
+            {showPreview && (
+              <span className="privacy-amount tabular-nums shrink-0 text-xs font-semibold text-fg-muted whitespace-nowrap">
+                → {formatINR(nextTotal, { noDecimals: true })}
+              </span>
+            )}
+            {renderAmountInput(
+              cat.name,
+              overriding
+                ? `Set total for ${cat.name}`
+                : `Add amount for ${cat.name}`
+            )}
+          </div>
+
+          {isFocused && (
+            <div className="mt-1.5 flex items-center justify-end gap-1.5">
+              {QUICK_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleAddPreset(cat.name, preset)}
+                  className="privacy-amount tabular-nums inline-flex min-h-[28px] items-center rounded-full border border-border bg-bg px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-95"
+                >
+                  +₹{preset}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -277,8 +425,8 @@ export function MonthlyEntryPage({
   const renderAmountInput = (catName: string, ariaLabel: string) => {
     const overriding = catName in overrides;
     return (
-      <div className="relative w-full shrink-0 sm:w-40">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#64748B] dark:text-slate-400">
+      <div className="relative w-full shrink-0 sm:w-36">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-fg-muted">
           {overriding ? '₹' : '+₹'}
         </span>
         <input
@@ -289,15 +437,15 @@ export function MonthlyEntryPage({
           placeholder="0"
           aria-label={ariaLabel}
           value={overriding ? (overrides[catName] ?? '') : (amounts[catName] ?? '')}
+          onFocus={() => setFocusedCat(catName)}
+          onBlur={() => setFocusedCat((cur) => (cur === catName ? null : cur))}
           onChange={(e) =>
             overriding
               ? setOverrides((prev) => ({ ...prev, [catName]: e.target.value }))
               : setAmounts((prev) => ({ ...prev, [catName]: e.target.value }))
           }
-          className={`tabular-nums min-h-[44px] w-full rounded-xl border bg-[#F8FAFC] py-2 pr-3 pl-8 text-right text-sm font-semibold outline-none dark:bg-[#0C0B09] dark:text-slate-100 ${
-            overriding
-              ? 'border-[#C9A22E] focus:border-[#C9A22E] dark:border-[#E7C86A] dark:focus:border-[#E7C86A]'
-              : 'border-[#E2E8F0] text-[#0F172A] focus:border-[#C9A22E] dark:border-[#2B261C] dark:focus:border-[#E7C86A]'
+          className={`input-base tabular-nums min-h-[44px] w-full py-2 pr-3 pl-8 text-right text-sm font-semibold ${
+            overriding ? 'border-border-hover' : ''
           }`}
         />
         {overriding && (
@@ -306,7 +454,7 @@ export function MonthlyEntryPage({
             onClick={() => clearOverride(catName)}
             aria-label={`Back to add mode for ${catName}`}
             title="Back to add mode"
-            className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#64748B] shadow-xs transition hover:text-[#0F172A] dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-400 dark:hover:text-white"
+            className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-fg-muted shadow-xs transition-colors hover:border-border-hover hover:text-fg"
           >
             <RotateCcw className="h-3 w-3" />
           </button>
@@ -316,35 +464,47 @@ export function MonthlyEntryPage({
   };
 
   return (
-    <div className="w-full space-y-4 sm:space-y-6">
+    <div className="animate-view-enter mx-auto w-full max-w-5xl space-y-4 px-4 sm:space-y-6 sm:px-6">
       {/* Month Picker + Saved Month Pills */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
+      <section className="card-surface rounded-xl p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-[#0F172A] dark:text-slate-100">
+            <h2 className="text-base font-semibold text-fg">
               Monthly Entry
             </h2>
-            <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-fg-muted">
               Enter new amounts below — they will be added to this month&apos;s totals
             </p>
           </div>
 
-          {hasPrevMonthData && (
-            <button
-              type="button"
-              onClick={handleCopyFromLastMonth}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#8A6D1F] transition hover:bg-[#F5ECD2] sm:min-h-9 dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-[#E7C86A] dark:hover:bg-[#E7C86A]/15"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              Copy from {formatMonthLabel(prevMonthKey)}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPrevFixedBills && (
+              <button
+                type="button"
+                onClick={handleCopyFixedBills}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg sm:min-h-9"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy fixed bills
+              </button>
+            )}
+            {hasPrevMonthData && (
+              <button
+                type="button"
+                onClick={handleCopyFromLastMonth}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3.5 py-2 text-xs font-semibold text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg sm:min-h-9"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy from {formatMonthLabel(prevMonthKey)}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:max-w-md">
           <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-slate-300">
-              <Calendar className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+              <Calendar className="h-3.5 w-3.5 text-fg-subtle" />
               Month
             </label>
             <input
@@ -352,15 +512,14 @@ export function MonthlyEntryPage({
               required
               value={monthKey}
               onChange={(e) => handleSelectMonth(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+              className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
             />
           </div>
-
         </div>
 
         {savedMonths.length > 0 && (
           <div className="mt-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <span className="mr-1 shrink-0 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+            <span className="mr-1 shrink-0 text-[11px] font-medium text-fg-muted">
               Saved:
             </span>
             {savedMonths.slice(0, 6).map((m) => (
@@ -368,10 +527,10 @@ export function MonthlyEntryPage({
                 key={m}
                 type="button"
                 onClick={() => handleSelectMonth(m)}
-                className={`min-h-[36px] shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`tabular-nums min-h-[36px] shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   monthKey === m
-                    ? 'bg-[#D4AF37] text-[#1C1503] dark:bg-[#E7C86A] dark:text-[#1C1503]'
-                    : 'bg-[#F8FAFC] text-[#475569] hover:bg-slate-200/70 dark:bg-[#0C0B09] dark:text-slate-300 dark:hover:bg-[#2B261C]'
+                    ? 'bg-accent text-accent-fg'
+                    : 'border border-border bg-bg text-fg-muted hover:bg-surface-hover hover:text-fg'
                 }`}
               >
                 {formatMonthLabel(m)}
@@ -384,53 +543,65 @@ export function MonthlyEntryPage({
       {/* Spending Categories Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]"
+        className="card-surface rounded-xl p-4 sm:p-6"
       >
-        <h3 className="mb-3 text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+        <h3 className="mb-3 text-sm font-semibold text-fg">
           Add monthly totals
         </h3>
-        <p className="mb-3 text-[11px] text-[#64748B] dark:text-slate-400">
-          Type an amount to <span className="font-semibold">add</span> to the saved
+        <p className="mb-3 text-[11px] text-fg-muted">
+          Type an amount to <span className="font-semibold text-fg">add</span> to the saved
           total, or tap the pencil next to a saved amount to{' '}
-          <span className="font-semibold">overwrite</span> it directly. For
+          <span className="font-semibold text-fg">overwrite</span> it directly. For
           individual entries with dates and descriptions, use the Transactions
           page.
         </p>
 
         <div className="space-y-5">
           <div>
-            <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-[#8A6D1F] uppercase dark:text-[#E7C86A]">
+            <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-expense uppercase">
               Expenses
             </h4>
-            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2">
               {expenseCategories.map(renderCategoryRow)}
             </div>
           </div>
 
           <div>
-            <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-[#047857] uppercase dark:text-emerald-400">
+            <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-income uppercase">
               Income
             </h4>
-            <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2">
               {incomeCategories.map(renderCategoryRow)}
             </div>
           </div>
         </div>
 
         {/* Live Summary */}
-        <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#2B261C] dark:bg-[#0C0B09]">
-          {(addingSpent > 0 || addingReceived > 0 || isDirty) && (
-            <p className="tabular-nums mb-3 text-xs font-medium text-[#8A6D1F] dark:text-[#E7C86A]">
+        <div className="mt-5 rounded-xl border border-border bg-bg p-4">
+          {(addingSpent > 0 || addingReceived > 0 || hasAnyEdit) && (
+            <p className="tabular-nums mb-3 text-xs font-medium text-fg">
               New total to add:{' '}
-              {addingSpent + addingReceived > 0
-                ? `+${formatINR(addingSpent + addingReceived, { noDecimals: true })}`
-                : formatINR(0, { noDecimals: true })}
+              <span className="privacy-amount">
+                {addingSpent + addingReceived > 0
+                  ? `+${formatINR(addingSpent + addingReceived, { noDecimals: true })}`
+                  : formatINR(0, { noDecimals: true })}
+              </span>
               {(addingSpent > 0 || addingReceived > 0) && (
-                <span className="ml-1 font-normal text-[#64748B] dark:text-slate-400">
-                  ({formatINR(addingSpent, { noDecimals: true })} spent
-                  {addingReceived > 0
-                    ? ` · ${formatINR(addingReceived, { noDecimals: true })} received`
-                    : ''}
+                <span className="ml-1 font-normal text-fg-muted">
+                  (
+                  <span className="privacy-amount">
+                    {formatINR(addingSpent, { noDecimals: true })}
+                  </span>{' '}
+                  spent
+                  {addingReceived > 0 && (
+                    <>
+                      {' · '}
+                      <span className="privacy-amount">
+                        {formatINR(addingReceived, { noDecimals: true })}
+                      </span>{' '}
+                      received
+                    </>
+                  )}
                   )
                 </span>
               )}
@@ -439,30 +610,28 @@ export function MonthlyEntryPage({
 
           <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
             <div>
-              <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="text-[11px] font-medium text-fg-muted">
                 Month spent
               </p>
-              <p className="tabular-nums mt-0.5 text-sm font-bold text-[#0F172A] sm:text-base dark:text-slate-100">
+              <p className="privacy-amount tabular-nums mt-0.5 text-sm font-bold text-fg sm:text-base">
                 {formatINR(newTotalSpent, { noDecimals: true })}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="text-[11px] font-medium text-fg-muted">
                 Received
               </p>
-              <p className="tabular-nums mt-0.5 text-sm font-bold text-[#047857] sm:text-base dark:text-emerald-400">
+              <p className="privacy-amount tabular-nums mt-0.5 text-sm font-bold text-income sm:text-base">
                 {formatINR(newTotalReceived, { noDecimals: true })}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="text-[11px] font-medium text-fg-muted">
                 {newLeftOver >= 0 ? 'Left over' : 'Status'}
               </p>
               <p
-                className={`tabular-nums mt-0.5 text-sm font-bold sm:text-base ${
-                  newLeftOver >= 0
-                    ? 'text-[#047857] dark:text-emerald-400'
-                    : 'text-[#B91C1C] dark:text-red-400'
+                className={`privacy-amount tabular-nums mt-0.5 text-sm font-bold sm:text-base ${
+                  newLeftOver >= 0 ? 'text-income' : 'text-expense'
                 }`}
               >
                 {newLeftOver >= 0
@@ -474,26 +643,43 @@ export function MonthlyEntryPage({
         </div>
 
         {/* Sticky Save Bar */}
-        <div className="sticky bottom-[76px] z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white/95 p-3 shadow-lg backdrop-blur-md sm:p-4 lg:bottom-4 dark:border-[#2B261C] dark:bg-[#16140F]/95">
+        <div className="sticky bottom-16 z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 p-3 shadow-lg backdrop-blur-md sm:p-4 md:bottom-0">
           <div className="min-w-0">
-            <p className="text-[10px] font-medium tracking-wide text-[#64748B] uppercase dark:text-slate-400">
+            <p className="text-[10px] font-medium tracking-wide text-fg-muted uppercase">
               New Total to Add
             </p>
-            <p className="tabular-nums truncate text-sm font-bold text-[#0F172A] dark:text-slate-100">
+            <p className="privacy-amount tabular-nums truncate text-sm font-bold text-fg">
               {addingSpent + addingReceived > 0
                 ? `+${formatINR(addingSpent + addingReceived, { noDecimals: true })}`
-                : isDirty
+                : hasAnyEdit
                   ? 'Editing totals'
                   : '—'}
             </p>
           </div>
-          <button
-            type="submit"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
-          >
-            <Check className="h-4 w-4" />
-            Save Changes
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {hasAnyEdit && (
+              <button
+                type="button"
+                onClick={handleResetEdits}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3.5 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!hasAnyEdit && !justSaved}
+              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                hasAnyEdit || justSaved
+                  ? 'cursor-pointer bg-accent text-accent-fg hover:bg-accent-hover active:scale-[0.98]'
+                  : 'cursor-not-allowed border border-border bg-surface-hover text-fg-subtle'
+              }`}
+            >
+              <Check className="h-4 w-4" />
+              {justSaved ? 'Saved' : 'Save Changes'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

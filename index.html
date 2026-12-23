@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="midnight">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0C0B09" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="RupeeLog" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -15,49 +15,38 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
-          var pref = 'system';
-          var rawSettings = localStorage.getItem('kotak-ledger-settings');
-          var settings = rawSettings ? JSON.parse(rawSettings) : null;
-          var savedTheme = localStorage.getItem('kotak-ledger-theme');
-
-          if (
-            settings &&
-            (settings.themePreference === 'system' ||
-              settings.themePreference === 'light' ||
-              settings.themePreference === 'dark')
-          ) {
-            pref = settings.themePreference;
-          } else if (savedTheme === 'dark' || savedTheme === 'light') {
-            pref = savedTheme;
-          } else if (
-            settings &&
-            (settings.theme === 'dark' || settings.theme === 'light')
-          ) {
-            pref = settings.theme;
-          }
-
-          var isDark =
-            pref === 'dark' ||
-            (pref === 'system' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-          if (isDark) {
+          var stored = localStorage.getItem('rupeelog-theme');
+          var pref =
+            stored === 'midnight' || stored === 'light' || stored === 'system'
+              ? stored
+              : 'midnight';
+          var resolved =
+            pref === 'system'
+              ? window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'midnight'
+                : 'light'
+              : pref;
+          document.documentElement.setAttribute('data-theme', resolved);
+          if (resolved === 'midnight') {
             document.documentElement.classList.add('dark');
           } else {
             document.documentElement.classList.remove('dark');
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'midnight');
+          document.documentElement.classList.add('dark');
+        }
       })();
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased dark:bg-[#0C0B09] dark:text-slate-100">
+  <body class="bg-bg text-fg antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -34,6 +34,14 @@ export interface AppSettings {
   lastBackupAt?: string;
   /** When true, Investments & Insurance/LIC categories count toward "Spent" on the dashboard. Default off. */
   includeWealthInSpent?: boolean;
+  /** Optional monthly spending cap in INR powering the Home budget progress bar. */
+  monthlyBudget?: number;
+  /** Default Privacy Mode state (blurs ₹ amounts on load). */
+  privacyModeDefault?: boolean;
+  /** Number grouping format: 'en-IN' (1,25,000) or 'en-US' (125,000). */
+  numberFormat?: 'en-IN' | 'en-US';
+  /** Start day of month (1-28) for salary/allowance cycles. */
+  monthStartDay?: number;
 }
 
 export type InvestmentKind = 'stock' | 'mutual_fund' | 'lic';
@@ -43,6 +51,8 @@ export interface InvestmentContribution {
   /** ISO YYYY-MM-DD */
   date: string;
   amount: number;
+  /** Optional units / SIP note */
+  note?: string;
 }
 
 export interface InvestmentHolding {
@@ -55,6 +65,12 @@ export interface InvestmentHolding {
   date?: string;
   /** Dated top-up contributions; `amount` always equals base + sum(contributions). */
   contributions?: InvestmentContribution[];
+  /** Optional current market value for simple +/- ₹ (%) P&L display. */
+  currentValue?: number;
+  /** Optional LIC policy next due date (ISO YYYY-MM-DD). */
+  nextDueDate?: string;
+  /** Optional LIC policy payment frequency. */
+  frequency?: 'monthly' | 'quarterly' | 'annual';
 }
 
 export interface AppBackupData {
@@ -78,4 +94,6 @@ export interface ToastMessage {
   title: string;
   description?: string;
   variant: 'success' | 'info' | 'warning' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
 }

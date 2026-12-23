@@ -9,27 +9,23 @@ interface ToastContainerProps {
 const variantConfig = {
   success: {
     icon: CheckCircle2,
-    classes:
-      'border-emerald-200 bg-white text-slate-900 dark:border-emerald-800/70 dark:bg-[#16140F] dark:text-slate-100',
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
+    classes: 'border-income/40 text-fg',
+    iconColor: 'text-income',
   },
   info: {
     icon: Info,
-    classes:
-      'border-sky-200 bg-white text-slate-900 dark:border-sky-800/70 dark:bg-[#16140F] dark:text-slate-100',
-    iconColor: 'text-sky-600 dark:text-sky-400',
+    classes: 'border-stocks/40 text-fg',
+    iconColor: 'text-stocks',
   },
   warning: {
     icon: AlertTriangle,
-    classes:
-      'border-amber-200 bg-white text-slate-900 dark:border-amber-800/70 dark:bg-[#16140F] dark:text-slate-100',
-    iconColor: 'text-amber-600 dark:text-amber-400',
+    classes: 'border-cashback/40 text-fg',
+    iconColor: 'text-cashback',
   },
   error: {
     icon: XCircle,
-    classes:
-      'border-rose-200 bg-white text-slate-900 dark:border-rose-800/70 dark:bg-[#16140F] dark:text-slate-100',
-    iconColor: 'text-rose-600 dark:text-rose-400',
+    classes: 'border-expense/40 text-fg',
+    iconColor: 'text-expense',
   },
 };
 
@@ -47,21 +43,33 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
         return (
           <div
             key={toast.id}
-            className={`animate-toast pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg shadow-slate-900/10 dark:shadow-black/40 ${cfg.classes}`}
+            className={`card-surface animate-toast pointer-events-auto flex items-start gap-3 rounded-xl p-3.5 shadow-lg ${cfg.classes}`}
           >
             <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.iconColor}`} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold leading-snug">{toast.title}</p>
               {toast.description && (
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-fg-muted">
                   {toast.description}
                 </p>
               )}
             </div>
+            {toast.actionLabel && toast.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onAction?.();
+                  onDismiss(toast.id);
+                }}
+                className="shrink-0 rounded-md border border-border bg-surface-hover px-2 py-1 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-surface-elevated motion-reduce:transition-none"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1F1B13] dark:hover:text-slate-200"
+              className="rounded-lg p-1 text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg motion-reduce:transition-none"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />

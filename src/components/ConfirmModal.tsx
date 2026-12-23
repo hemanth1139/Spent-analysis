@@ -25,14 +25,14 @@ export function ConfirmModal({
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs dark:bg-black/70"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
       onClick={onCancel}
     >
       <div
-        className="animate-modal w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl dark:border-[#2B261C] dark:bg-[#171410]"
+        className="card-surface animate-modal w-full max-w-md rounded-2xl p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -40,8 +40,8 @@ export function ConfirmModal({
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 destructive
-                  ? 'bg-red-100 text-[#B91C1C] dark:bg-red-950/60 dark:text-red-400'
-                  : 'bg-emerald-100 text-[#047857] dark:bg-emerald-950/60 dark:text-emerald-400'
+                  ? 'bg-expense/15 text-expense'
+                  : 'bg-income/15 text-income'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
@@ -49,11 +49,11 @@ export function ConfirmModal({
             <div>
               <h3
                 id="confirm-modal-title"
-                className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                className="text-base font-semibold text-fg"
               >
                 {title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
                 {description}
               </p>
             </div>
@@ -61,7 +61,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1F1B13] dark:hover:text-slate-200"
+            className="rounded-lg p-1 text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg motion-reduce:transition-none"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -72,17 +72,17 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-[#2B261C] dark:text-slate-200 dark:hover:bg-[#1F1B13]"
+            className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors duration-150 hover:bg-surface-hover motion-reduce:transition-none"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none ${
               destructive
-                ? 'bg-[#B91C1C] text-white hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500'
-                : 'bg-[#D4AF37] text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]'
+                ? 'bg-expense text-accent-fg hover:opacity-90'
+                : 'bg-accent text-accent-fg hover:bg-accent-hover'
             }`}
           >
             {confirmLabel}

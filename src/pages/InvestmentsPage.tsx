@@ -1,4 +1,5 @@
 import {
+  ArrowUpDown,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -15,20 +16,49 @@ import { useMemo, useState } from 'react';
 import type { InvestmentContribution, InvestmentHolding, InvestmentKind } from '../types';
 import { formatDateDisplay, formatINR, formatMonthLabel, getTodayISO } from '../utils/format';
 
+type SortMode = 'value' | 'alpha' | 'recent';
+
+const SORT_LABELS: Record<SortMode, string> = {
+  value: 'Highest value',
+  alpha: 'A–Z',
+  recent: 'Recently updated',
+};
+
+const SORT_ORDER: SortMode[] = ['value', 'alpha', 'recent'];
+
 interface InvestmentsPageProps {
   investments: InvestmentHolding[];
-  onAddInvestment: (name: string, kind: InvestmentKind, amount: number, date?: string) => void;
-  onUpdateInvestment: (id: string, name: string, amount: number) => void;
+  onAddInvestment: (
+    name: string,
+    kind: InvestmentKind,
+    amount: number,
+    date?: string,
+    extra?: Partial<Pick<InvestmentHolding, 'nextDueDate' | 'frequency' | 'currentValue'>>
+  ) => void;
+  onUpdateInvestment: (
+    id: string,
+    name: string,
+    amount: number,
+    extra?: Partial<Pick<InvestmentHolding, 'nextDueDate' | 'frequency' | 'currentValue'>>
+  ) => void;
   onDeleteInvestment: (id: string) => void;
-  onAddContribution: (holdingId: string, amount: number, date: string) => void;
-  onUpdateContribution: (holdingId: string, contribId: string, amount: number, date: string) => void;
+  onAddContribution: (holdingId: string, amount: number, date: string, note?: string) => void;
+  onUpdateContribution: (
+    holdingId: string,
+    contribId: string,
+    amount: number,
+    date: string,
+    note?: string
+  ) => void;
   onDeleteContribution: (holdingId: string, contribId: string) => void;
   onSyncToMonth?: (monthKey: string, amount: number) => void;
+  onSaveHolding?: (holding: InvestmentHolding) => void;
 }
 
 const TABS: Array<{
   id: InvestmentKind;
   label: string;
+  addLabel: string;
   nameLabel: string;
   amountLabel: string;
   emptyText: string;
@@ -36,13 +66,15 @@ const TABS: Array<{
   {
     id: 'stock',
     label: 'Stocks',
+    addLabel: 'Add stock',
     nameLabel: 'Stock / ETF name',
-    amountLabel: 'Price (₹)',
+    amountLabel: 'Amount invested (₹)',
     emptyText: 'No stocks added yet.',
   },
   {
     id: 'mutual_fund',
     label: 'Mutual Funds',
+    addLabel: 'Add fund',
     nameLabel: 'Fund name',
     amountLabel: 'Amount invested (₹)',
     emptyText: 'No mutual funds added yet.',
@@ -50,17 +82,73 @@ const TABS: Array<{
   {
     id: 'lic',
     label: 'LIC',
+    addLabel: 'Add LIC policy',
     nameLabel: 'Policy name',
     amountLabel: 'Total paid (₹)',
     emptyText: 'No LIC policies added yet.',
   },
 ];
 
-const ALLOCATION_META: Record<InvestmentKind, { label: string; color: string }> = {
-  stock: { label: 'Stocks', color: '#B8860B' },
-  mutual_fund: { label: 'Mutual Funds', color: '#3E7C4F' },
-  lic: { label: 'LIC', color: '#8A6D1F' },
+const ALLOCATION_META: Record<
+  InvestmentKind,
+  { label: string; bgClass: string; textClass: string }
+> = {
+  stock: { label: 'Stocks', bgClass: 'bg-stocks', textClass: 'text-stocks' },
+  mutual_fund: { label: 'Mutual Funds', bgClass: 'bg-mf', textClass: 'text-mf' },
+  lic: { label: 'LIC Paid', bgClass: 'bg-lic', textClass: 'text-lic' },
 };
+
+const FREQUENCY_LABELS: Record<'monthly' | 'quarterly' | 'annual', string> = {
+  monthly: 'Monthly',
+  quarterly: 'Quarterly',
+  annual: 'Annual',
+};
+
+function getLastUpdatedKey(item: InvestmentHolding): string {
+  let latest = item.date ?? item.createdAt?.slice(0, 10) ?? '';
+  for (const c of item.contributions ?? []) {
+    if (c.date > latest) latest = c.date;
+  }
+  return latest;
+}
+
+function getLicStatus(
+  item: InvestmentHolding,
+  todayISO: string
+): { label: string; badgeClass: string } | null {
+  if (item.kind !== 'lic') return null;
+  const currentYear = todayISO.slice(0, 4);
+  const paidThisYear =
+    Boolean(item.date?.startsWith(currentYear)) ||
+    (item.contributions ?? []).some((c) => c.date.startsWith(currentYear));
+
+  if (item.nextDueDate && /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate)) {
+    const [ty, tm, td] = todayISO.split('-').map(Number);
+    const [dy, dm, dd] = item.nextDueDate.split('-').map(Number);
+    const todayMs = Date.UTC(ty, tm - 1, td);
+    const dueMs = Date.UTC(dy, dm - 1, dd);
+    const diffDays = Math.round((dueMs - todayMs) / 86400000);
+
+    if (diffDays < 0) {
+      return { label: 'Overdue', badgeClass: 'bg-expense/12 text-expense' };
+    }
+    if (diffDays === 0) {
+      return { label: 'Due today', badgeClass: 'bg-cashback/15 text-cashback' };
+    }
+    if (diffDays <= 30) {
+      return { label: `Due in ${diffDays}d`, badgeClass: 'bg-cashback/15 text-cashback' };
+    }
+    if (paidThisYear) {
+      return { label: `Paid for ${currentYear}`, badgeClass: 'bg-income/12 text-income' };
+    }
+    return { label: `Due in ${diffDays}d`, badgeClass: 'bg-surface-elevated text-fg-muted' };
+  }
+
+  if (paidThisYear) {
+    return { label: `Paid for ${currentYear}`, badgeClass: 'bg-income/12 text-income' };
+  }
+  return null;
+}
 
 export function InvestmentsPage({
   investments,
@@ -71,48 +159,121 @@ export function InvestmentsPage({
   onUpdateContribution,
   onDeleteContribution,
   onSyncToMonth,
+  onSaveHolding,
 }: InvestmentsPageProps) {
   const [activeTab, setActiveTab] = useState<InvestmentKind>('stock');
+  const [sortMode, setSortMode] = useState<SortMode>('value');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InvestmentHolding | null>(null);
   const [formName, setFormName] = useState('');
   const [formAmount, setFormAmount] = useState('');
   const [formDate, setFormDate] = useState(getTodayISO());
+  const [formNextDueDate, setFormNextDueDate] = useState('');
+  const [formFrequency, setFormFrequency] = useState<'monthly' | 'quarterly' | 'annual'>('annual');
   const [syncToMonth, setSyncToMonth] = useState(true);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [currentValueDrafts, setCurrentValueDrafts] = useState<Record<string, string>>({});
+  const [localOverrides, setLocalOverrides] = useState<
+    Record<string, Partial<Pick<InvestmentHolding, 'currentValue' | 'nextDueDate' | 'frequency'>>>
+  >({});
+
   const [contribModal, setContribModal] = useState<{
     holding: InvestmentHolding;
     editing: InvestmentContribution | null;
   } | null>(null);
   const [contribAmount, setContribAmount] = useState('');
   const [contribDate, setContribDate] = useState(getTodayISO());
+  const [contribNote, setContribNote] = useState('');
 
-  const { stockTotal, mfTotal, licTotal, grandTotal, tabItems } = useMemo(() => {
+  const todayISO = getTodayISO();
+  const currentMonthKey = todayISO.slice(0, 7);
+
+  const mergedInvestments = useMemo(
+    () =>
+      investments.map((item) => {
+        const ov = localOverrides[item.id];
+        return ov ? { ...item, ...ov } : item;
+      }),
+    [investments, localOverrides]
+  );
+
+  const {
+    stockTotal,
+    mfTotal,
+    licTotal,
+    grandTotal,
+    addedThisMonth,
+    fundedThisMonthIds,
+    tabItems,
+  } = useMemo(() => {
     let stocks = 0;
     let mf = 0;
     let lic = 0;
-    for (const item of investments) {
+    let monthAdded = 0;
+    const fundedSet = new Set<string>();
+
+    for (const item of mergedInvestments) {
       if (item.kind === 'stock') stocks += item.amount;
       else if (item.kind === 'mutual_fund') mf += item.amount;
       else lic += item.amount;
+
+      let itemMonthAdded = 0;
+      const contribs = item.contributions ?? [];
+      for (const c of contribs) {
+        if (c.date.startsWith(currentMonthKey)) {
+          itemMonthAdded += c.amount;
+        }
+      }
+      if (item.date?.startsWith(currentMonthKey)) {
+        const contribSum = contribs.reduce((s, c) => s + c.amount, 0);
+        const baseAmount = Math.max(0, item.amount - contribSum);
+        itemMonthAdded += baseAmount;
+      }
+
+      if (itemMonthAdded > 0) {
+        monthAdded += itemMonthAdded;
+        fundedSet.add(item.id);
+      }
     }
+
+    const filtered = mergedInvestments.filter((i) => i.kind === activeTab);
+    const sorted = [...filtered].sort((a, b) => {
+      if (sortMode === 'alpha') {
+        return a.name.localeCompare(b.name);
+      }
+      if (sortMode === 'recent') {
+        const cmp = getLastUpdatedKey(b).localeCompare(getLastUpdatedKey(a));
+        if (cmp !== 0) return cmp;
+      }
+      return b.amount - a.amount;
+    });
+
     return {
       stockTotal: stocks,
       mfTotal: mf,
       licTotal: lic,
       grandTotal: stocks + mf + lic,
-      tabItems: investments.filter((i) => i.kind === activeTab),
+      addedThisMonth: monthAdded,
+      fundedThisMonthIds: fundedSet,
+      tabItems: sorted,
     };
-  }, [investments, activeTab]);
+  }, [mergedInvestments, activeTab, sortMode, currentMonthKey]);
 
   const currentTabMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
+
+  const cycleSortMode = () => {
+    const idx = SORT_ORDER.indexOf(sortMode);
+    setSortMode(SORT_ORDER[(idx + 1) % SORT_ORDER.length]);
+  };
 
   const openAddModal = () => {
     setEditingItem(null);
     setFormName('');
     setFormAmount('');
     setFormDate(getTodayISO());
+    setFormNextDueDate('');
+    setFormFrequency('annual');
     setSyncToMonth(true);
     setModalOpen(true);
   };
@@ -122,6 +283,8 @@ export function InvestmentsPage({
     setFormName(item.name);
     setFormAmount(String(item.amount));
     setFormDate(item.date ?? '');
+    setFormNextDueDate(item.nextDueDate ?? '');
+    setFormFrequency(item.frequency ?? 'annual');
     setModalOpen(true);
   };
 
@@ -132,11 +295,38 @@ export function InvestmentsPage({
     if (!trimmed || !Number.isFinite(parsedAmount) || parsedAmount < 0) return;
 
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(formDate) ? formDate : undefined;
+    const isLic = (editingItem?.kind ?? activeTab) === 'lic';
+    const validDueDate =
+      isLic && /^\d{4}-\d{2}-\d{2}$/.test(formNextDueDate) ? formNextDueDate : undefined;
+    const extra = isLic
+      ? { nextDueDate: validDueDate, frequency: formFrequency }
+      : undefined;
 
     if (editingItem) {
-      onUpdateInvestment(editingItem.id, trimmed, parsedAmount);
+      onUpdateInvestment(editingItem.id, trimmed, parsedAmount, extra);
+      if (isLic) {
+        const updated: InvestmentHolding = {
+          ...editingItem,
+          name: trimmed,
+          amount: parsedAmount,
+          nextDueDate: validDueDate,
+          frequency: formFrequency,
+        };
+        if (onSaveHolding) {
+          onSaveHolding(updated);
+        } else {
+          setLocalOverrides((prev) => ({
+            ...prev,
+            [editingItem.id]: {
+              ...prev[editingItem.id],
+              nextDueDate: validDueDate,
+              frequency: formFrequency,
+            },
+          }));
+        }
+      }
     } else {
-      onAddInvestment(trimmed, activeTab, parsedAmount, validDate);
+      onAddInvestment(trimmed, activeTab, parsedAmount, validDate, extra);
       if (syncToMonth && validDate && onSyncToMonth) {
         onSyncToMonth(validDate.slice(0, 7), parsedAmount);
       }
@@ -148,6 +338,7 @@ export function InvestmentsPage({
     setContribModal({ holding, editing });
     setContribAmount(editing ? String(editing.amount) : '');
     setContribDate(editing?.date ?? getTodayISO());
+    setContribNote(editing?.note ?? '');
   };
 
   const handleContribSubmit = (e: React.FormEvent) => {
@@ -156,26 +347,59 @@ export function InvestmentsPage({
     const parsed = Number(contribAmount);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(contribDate) ? contribDate : getTodayISO();
+    const note = contribNote.trim() || undefined;
     if (contribModal.editing) {
-      onUpdateContribution(contribModal.holding.id, contribModal.editing.id, parsed, date);
+      onUpdateContribution(contribModal.holding.id, contribModal.editing.id, parsed, date, note);
     } else {
-      onAddContribution(contribModal.holding.id, parsed, date);
+      onAddContribution(contribModal.holding.id, parsed, date, note);
     }
     setContribModal(null);
+  };
+
+  const handleSaveCurrentValue = (item: InvestmentHolding, rawValue: string) => {
+    const trimmed = rawValue.trim();
+    const nextValue = trimmed === '' ? undefined : Number(trimmed);
+    if (nextValue !== undefined && (!Number.isFinite(nextValue) || nextValue < 0)) return;
+
+    const updated: InvestmentHolding = {
+      ...item,
+      currentValue: nextValue,
+    };
+
+    if (onSaveHolding) {
+      onSaveHolding(updated);
+    } else {
+      setLocalOverrides((prev) => ({
+        ...prev,
+        [item.id]: {
+          ...prev[item.id],
+          currentValue: nextValue,
+        },
+      }));
+    }
   };
 
   const sortedContributions = (item: InvestmentHolding) =>
     [...(item.contributions ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 
+  const toggleExpanded = (item: InvestmentHolding) => {
+    const nextId = expandedId === item.id ? null : item.id;
+    setExpandedId(nextId);
+    if (nextId && currentValueDrafts[item.id] === undefined) {
+      setCurrentValueDrafts((prev) => ({
+        ...prev,
+        [item.id]: item.currentValue !== undefined ? String(item.currentValue) : '',
+      }));
+    }
+  };
+
   return (
-    <div className="w-full space-y-4 sm:space-y-6">
+    <div className="animate-view-enter mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[#0F172A] dark:text-slate-100">
-            Investments
-          </h2>
-          <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+          <h2 className="text-base font-semibold text-fg">Investments</h2>
+          <p className="mt-0.5 text-xs text-fg-muted">
             Tracked separately from your monthly spending
           </p>
         </div>
@@ -183,58 +407,74 @@ export function InvestmentsPage({
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] sm:min-h-9 dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] sm:min-h-9"
         >
           <Plus className="h-4 w-4" />
-          Add {activeTab === 'stock' ? 'stock' : activeTab === 'mutual_fund' ? 'fund' : 'LIC'}
+          {currentTabMeta.addLabel}
         </button>
       </div>
 
-      {/* Summary Cards (equal height) */}
-      <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-3">
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-            <TrendingUp className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
-            Stocks
+      {/* Combined Portfolio Header + 3 Summary Cards */}
+      <section className="space-y-3">
+        <div className="card-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4">
+          <div>
+            <p className="text-[11px] font-medium tracking-wide text-fg-muted uppercase">
+              Total Portfolio
+            </p>
+            <p className="privacy-amount tabular-nums mt-0.5 text-2xl font-bold text-fg sm:text-3xl">
+              {formatINR(grandTotal, { noDecimals: true })}
+            </p>
           </div>
-          <p className="tabular-nums mt-1.5 text-xl font-bold text-[#0F172A] dark:text-slate-100">
-            {formatINR(stockTotal)}
-          </p>
+          {addedThisMonth > 0 && (
+            <span className="privacy-amount tabular-nums inline-flex items-center rounded-full bg-income/12 px-3 py-1 text-xs font-semibold text-income">
+              +{formatINR(addedThisMonth, { noDecimals: true })} added this month
+            </span>
+          )}
         </div>
 
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-            <Layers className="h-3.5 w-3.5 text-[#047857] dark:text-emerald-400" />
-            Mutual Funds
+        <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-4">
+          <div className="card-surface flex h-full flex-col rounded-xl p-4 sm:p-5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+              <TrendingUp className="h-3.5 w-3.5 text-stocks" />
+              Stocks
+            </div>
+            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
+              {formatINR(stockTotal)}
+            </p>
           </div>
-          <p className="tabular-nums mt-1.5 text-xl font-bold text-[#0F172A] dark:text-slate-100">
-            {formatINR(mfTotal)}
-          </p>
-        </div>
 
-        <div className="flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
-            LIC Paid (Separate)
+          <div className="card-surface flex h-full flex-col rounded-xl p-4 sm:p-5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+              <Layers className="h-3.5 w-3.5 text-mf" />
+              Mutual Funds
+            </div>
+            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
+              {formatINR(mfTotal)}
+            </p>
           </div>
-          <p className="tabular-nums mt-1.5 text-xl font-bold text-[#0F172A] dark:text-slate-100">
-            {formatINR(licTotal)}
-          </p>
+
+          <div className="card-surface col-span-2 flex h-full flex-col rounded-xl p-4 sm:col-span-1 sm:p-5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+              <ShieldCheck className="h-3.5 w-3.5 text-lic" />
+              LIC
+            </div>
+            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
+              {formatINR(licTotal)}
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Asset Allocation Bar */}
       {grandTotal > 0 && (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 dark:border-[#2B261C] dark:bg-[#16140F]">
+        <section className="card-surface rounded-xl p-4 sm:p-5">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h3 className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-              Asset allocation
-            </h3>
-            <span className="tabular-nums text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+            <h3 className="text-xs font-semibold text-fg">Asset allocation</h3>
+            <span className="privacy-amount tabular-nums text-[11px] font-medium text-fg-muted">
               Total {formatINR(grandTotal, { noDecimals: true })}
             </span>
           </div>
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-[#0C0B09]">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-bg">
             {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
               const total = kind === 'stock' ? stockTotal : kind === 'mutual_fund' ? mfTotal : licTotal;
               const pct = grandTotal > 0 ? (total / grandTotal) * 100 : 0;
@@ -242,31 +482,33 @@ export function InvestmentsPage({
               return (
                 <div
                   key={kind}
-                  className="h-full transition-all"
-                  style={{ width: `${pct}%`, backgroundColor: ALLOCATION_META[kind].color }}
+                  className={`h-full transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${ALLOCATION_META[kind].bgClass}`}
+                  style={{ width: `${pct}%` }}
                   title={`${ALLOCATION_META[kind].label}: ${formatINR(total)} (${Math.round(pct)}%)`}
                 />
               );
             })}
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
             {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
               const total = kind === 'stock' ? stockTotal : kind === 'mutual_fund' ? mfTotal : licTotal;
               const pct = grandTotal > 0 ? Math.round((total / grandTotal) * 100) : 0;
               return (
-                <div key={kind} className="flex items-center gap-2 text-xs">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: ALLOCATION_META[kind].color }}
-                  />
-                  <span className="min-w-0 flex-1 truncate font-medium text-[#475569] dark:text-slate-300">
-                    {ALLOCATION_META[kind].label}
-                  </span>
-                  <span className="tabular-nums shrink-0 font-semibold text-[#0F172A] dark:text-slate-100">
-                    {formatINR(total, { noDecimals: true })}
-                  </span>
-                  <span className="tabular-nums w-9 shrink-0 text-right text-[11px] text-[#64748B] dark:text-slate-400">
-                    {pct}%
+                <div
+                  key={kind}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-bg/60 px-3 py-2 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${ALLOCATION_META[kind].bgClass}`}
+                    />
+                    <span className="truncate font-medium text-fg-muted">
+                      {ALLOCATION_META[kind].label}
+                    </span>
+                  </div>
+                  <span className="privacy-amount tabular-nums shrink-0 font-semibold text-fg">
+                    {formatINR(total, { noDecimals: true })}{' '}
+                    <span className="font-normal text-fg-subtle">· {pct}%</span>
                   </span>
                 </div>
               );
@@ -275,137 +517,294 @@ export function InvestmentsPage({
         </section>
       )}
 
-      {/* Tabs: Stocks, Mutual Funds, LIC */}
-      <div
-        role="tablist"
-        aria-label="Investment tabs"
-        className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#2B261C]"
-      >
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          const count = investments.filter((i) => i.kind === tab.id).length;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:min-h-9 ${
-                isActive
-                  ? 'bg-[#D4AF37] text-[#1C1503] dark:bg-[#E7C86A] dark:text-[#1C1503]'
-                  : 'border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0F172A] dark:border-[#2B261C] dark:bg-[#16140F] dark:text-slate-400 dark:hover:text-slate-100'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
+      {/* Tabs + Sort Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div role="tablist" aria-label="Investment tabs" className="flex flex-wrap gap-2">
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const count = investments.filter((i) => i.kind === tab.id).length;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:min-h-9 ${
                   isActive
-                    ? 'bg-[#1C1503]/15 text-[#1C1503]'
-                    : 'bg-[#F8FAFC] text-[#64748B] dark:bg-[#0C0B09] dark:text-slate-400'
+                    ? 'bg-accent text-accent-fg'
+                    : 'text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
                 }`}
               >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{tab.label}</span>
+                <span
+                  className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
+                    isActive
+                      ? 'bg-accent-fg/15 text-accent-fg'
+                      : 'bg-surface-elevated text-fg-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={cycleSortMode}
+          aria-label={`Sort holdings: ${SORT_LABELS[sortMode]}`}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg"
+        >
+          <ArrowUpDown className="h-3.5 w-3.5" />
+          <span>{SORT_LABELS[sortMode]}</span>
+        </button>
       </div>
 
       {/* Entries List */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
+      <section className="card-surface rounded-xl p-4 sm:p-6">
         {tabItems.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#64748B] dark:text-slate-400">
-            {currentTabMeta.emptyText}
-          </p>
+          <p className="py-8 text-center text-xs text-fg-muted">{currentTabMeta.emptyText}</p>
         ) : (
-          <div className="divide-y divide-[#E2E8F0] dark:divide-[#2B261C]">
+          <div className="divide-y divide-border">
             {tabItems.map((item) => {
               const isExpanded = expandedId === item.id;
               const contribs = sortedContributions(item);
+              const fundedThisMonth = fundedThisMonthIds.has(item.id);
+              const licStatus = getLicStatus(item, todayISO);
+              const hasCurrentValue =
+                item.currentValue !== undefined && Number.isFinite(item.currentValue);
+              const pnl = hasCurrentValue ? (item.currentValue as number) - item.amount : 0;
+              const pnlPct =
+                hasCurrentValue && item.amount > 0 ? (pnl / item.amount) * 100 : 0;
+              const draftVal =
+                currentValueDrafts[item.id] ??
+                (item.currentValue !== undefined ? String(item.currentValue) : '');
+
               return (
                 <div key={item.id}>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3 first:pt-0">
+                  <div className="flex items-center gap-2 rounded-lg px-2 py-3 transition-colors duration-150 hover:bg-surface-hover/50">
                     <button
                       type="button"
-                      onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                      onClick={() => toggleExpanded(item)}
                       aria-expanded={isExpanded}
                       className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
-                      <History className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-slate-400" />
-                      <p className="min-w-0 flex-1 truncate text-xs font-semibold text-[#0F172A] sm:text-sm dark:text-slate-100">
+                      <History className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                      <span
+                        className={`min-w-0 truncate text-xs font-semibold text-fg sm:text-sm ${
+                          item.kind === 'stock' ? 'font-mono tracking-tight' : ''
+                        }`}
+                      >
                         {item.name}
-                      </p>
+                      </span>
+                      {fundedThisMonth && (
+                        <span
+                          title="Funded this month"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-income/12 px-1.5 py-0.5 text-[10px] font-semibold text-income"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-income" />
+                          <span className="hidden sm:inline">This mo</span>
+                        </span>
+                      )}
+                      {licStatus && (
+                        <span
+                          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${licStatus.badgeClass}`}
+                        >
+                          {licStatus.label}
+                        </span>
+                      )}
                       {isExpanded ? (
-                        <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                        <ChevronUp className="ml-auto h-3.5 w-3.5 shrink-0 text-fg-muted" />
                       ) : (
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                        <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 text-fg-muted" />
                       )}
                     </button>
 
                     <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                      <span className="tabular-nums mr-1 text-xs font-bold text-[#0F172A] sm:text-sm dark:text-slate-100">
-                        {formatINR(item.amount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openContribModal(item)}
-                        aria-label={`Add contribution to ${item.name}`}
-                        title="Add contribution"
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#C9A22E]/40 bg-[#F5ECD2] text-[#8A6D1F] transition hover:bg-[#EBDFC0] dark:border-[#E7C86A]/40 dark:bg-[#E7C86A]/15 dark:text-[#E7C86A] dark:hover:bg-[#E7C86A]/25 sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(item)}
-                        aria-label={`Edit ${item.name}`}
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2B261C] dark:text-slate-400 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteInvestment(item.id)}
-                        aria-label={`Delete ${item.name}`}
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#E2E8F0] text-[#64748B] transition hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] sm:h-9 sm:w-9 sm:min-h-0 sm:min-w-0 dark:border-[#2B261C] dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="text-right">
+                        <span className="privacy-amount tabular-nums block text-xs font-bold text-fg sm:text-sm">
+                          {formatINR(item.amount)}
+                        </span>
+                        {hasCurrentValue && (
+                          <span
+                            className={`privacy-amount tabular-nums inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              pnl >= 0
+                                ? 'bg-income/12 text-income'
+                                : 'bg-expense/12 text-expense'
+                            }`}
+                          >
+                            {pnl >= 0 ? '+' : ''}
+                            {formatINR(pnl, { noDecimals: true })} ({pnl >= 0 ? '+' : ''}
+                            {pnlPct.toFixed(1)}%)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="hidden items-center gap-1.5 sm:flex">
+                        <button
+                          type="button"
+                          onClick={() => openContribModal(item)}
+                          aria-label={`Log contribution to ${item.name}`}
+                          title="Log contribution"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-elevated text-fg transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.98]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          aria-label={`Edit ${item.name}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-fg-muted transition-all duration-150 hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-[0.98]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteInvestment(item.id)}
+                          aria-label={`Delete ${item.name}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-fg-muted transition-all duration-150 hover:border-expense/40 hover:bg-expense/10 hover:text-expense active:scale-[0.98]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   {isExpanded && (
-                    <div className="mb-3 ml-5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#2B261C] dark:bg-[#0C0B09]">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase dark:text-slate-400">
-                          Contribution history
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => openContribModal(item)}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[11px] font-semibold text-[#1C1503] transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
+                    <div className="mb-3 ml-2 space-y-3 rounded-lg border border-border bg-bg p-3 sm:ml-5">
+                      {/* LIC Metadata */}
+                      {item.kind === 'lic' && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-surface px-2.5 py-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span className="text-fg-muted">
+                              Next Due:{' '}
+                              <span className="tabular-nums font-medium text-fg">
+                                {item.nextDueDate
+                                  ? formatDateDisplay(item.nextDueDate)
+                                  : 'Not set'}
+                              </span>
+                            </span>
+                            <span className="text-fg-muted">
+                              Frequency:{' '}
+                              <span className="font-medium text-fg">
+                                {item.frequency ? FREQUENCY_LABELS[item.frequency] : 'Annual'}
+                              </span>
+                            </span>
+                          </div>
+                          {licStatus && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${licStatus.badgeClass}`}
+                            >
+                              {licStatus.label}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Optional Current Value Inline Editor */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-surface px-2.5 py-2">
+                        <label
+                          htmlFor={`cv-${item.id}`}
+                          className="text-[11px] font-medium text-fg-muted"
                         >
-                          <Plus className="h-3 w-3" />
-                          Add
-                        </button>
+                          Current value (₹, optional)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id={`cv-${item.id}`}
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="0.01"
+                            placeholder="Blank = invested only"
+                            value={draftVal}
+                            onChange={(e) =>
+                              setCurrentValueDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            onBlur={() => handleSaveCurrentValue(item, draftVal)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveCurrentValue(item, draftVal);
+                              }
+                            }}
+                            className="input-base tabular-nums h-8 w-36 px-2.5 text-xs font-semibold"
+                          />
+                          {draftVal !== '' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentValueDrafts((prev) => ({ ...prev, [item.id]: '' }));
+                                handleSaveCurrentValue(item, '');
+                              }}
+                              className="rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted hover:bg-surface-hover hover:text-fg"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Contribution History Header + Mobile Actions */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                          Recent top-ups
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openContribModal(item)}
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Log contribution
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            aria-label={`Edit ${item.name}`}
+                            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg sm:hidden"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteInvestment(item.id)}
+                            aria-label={`Delete ${item.name}`}
+                            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition-colors hover:border-expense/40 hover:bg-expense/10 hover:text-expense sm:hidden"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
                       {contribs.length === 0 ? (
-                        <p className="py-2 text-[11px] text-[#64748B] dark:text-slate-400">
-                          No dated contributions yet. The total above includes all
-                          recorded amounts.
+                        <p className="py-1.5 text-[11px] text-fg-muted">
+                          No dated contributions yet. The total above includes all recorded amounts.
                         </p>
                       ) : (
                         <div className="space-y-1">
                           {contribs.map((c) => (
                             <div
                               key={c.id}
-                              className="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs dark:bg-[#16140F]"
+                              className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs transition-colors duration-150 hover:bg-surface-hover/50"
                             >
-                              <span className="tabular-nums text-[#475569] dark:text-slate-300">
-                                {formatDateDisplay(c.date)}
-                              </span>
-                              <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
+                              <div className="min-w-0 flex-1">
+                                <span className="tabular-nums text-fg-muted">
+                                  {formatDateDisplay(c.date)}
+                                </span>
+                                {c.note && (
+                                  <span className="ml-2 truncate text-[11px] text-fg-subtle">
+                                    · {c.note}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="privacy-amount tabular-nums font-semibold text-fg">
                                 {formatINR(c.amount)}
                               </span>
                               <span className="flex shrink-0 items-center gap-1">
@@ -413,7 +812,7 @@ export function InvestmentsPage({
                                   type="button"
                                   onClick={() => openContribModal(item, c)}
                                   aria-label={`Edit contribution on ${formatDateDisplay(c.date)}`}
-                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#0F172A] sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-[#2B261C]/60 dark:hover:text-white"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-fg-muted transition-all duration-150 hover:bg-surface-hover hover:text-fg active:scale-[0.98] sm:h-8 sm:w-8"
                                 >
                                   <Edit3 className="h-3 w-3" />
                                 </button>
@@ -421,7 +820,7 @@ export function InvestmentsPage({
                                   type="button"
                                   onClick={() => onDeleteContribution(item.id, c.id)}
                                   aria-label={`Delete contribution on ${formatDateDisplay(c.date)}`}
-                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#64748B] transition hover:bg-red-50 hover:text-[#B91C1C] sm:h-8 sm:w-8 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-fg-muted transition-all duration-150 hover:bg-expense/10 hover:text-expense active:scale-[0.98] sm:h-8 sm:w-8"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -441,17 +840,17 @@ export function InvestmentsPage({
 
       {/* Add / Edit Holding Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px] dark:bg-black/70">
-          <div className="animate-modal w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2B261C] dark:bg-[#16140F]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-[2px]">
+          <div className="card-surface animate-modal w-full max-w-md rounded-xl p-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-                {editingItem ? `Edit ${editingItem.name}` : `Add ${currentTabMeta.label}`}
+              <h3 className="text-sm font-semibold text-fg">
+                {editingItem ? `Edit ${editingItem.name}` : currentTabMeta.addLabel}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2B261C]/60"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -459,7 +858,7 @@ export function InvestmentsPage({
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#475569] dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
                   {currentTabMeta.nameLabel}
                 </label>
                 <input
@@ -467,12 +866,12 @@ export function InvestmentsPage({
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+                  className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#475569] dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
                   {currentTabMeta.amountLabel}
                 </label>
                 <input
@@ -483,34 +882,66 @@ export function InvestmentsPage({
                   min="0"
                   value={formAmount}
                   onChange={(e) => setFormAmount(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-slate-300">
-                  <CalendarDays className="h-3.5 w-3.5 text-[#8A6D1F] dark:text-[#E7C86A]" />
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+                  <CalendarDays className="h-3.5 w-3.5 text-fg-muted" />
                   Date
                 </label>
                 <input
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
+              {(editingItem?.kind ?? activeTab) === 'lic' && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-fg-muted">
+                      Next Due Date
+                    </label>
+                    <input
+                      type="date"
+                      value={formNextDueDate}
+                      onChange={(e) => setFormNextDueDate(e.target.value)}
+                      className="input-base tabular-nums min-h-[44px] w-full px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-fg-muted">
+                      Frequency
+                    </label>
+                    <select
+                      value={formFrequency}
+                      onChange={(e) =>
+                        setFormFrequency(e.target.value as 'monthly' | 'quarterly' | 'annual')
+                      }
+                      className="input-base min-h-[44px] w-full px-3 py-2 text-sm"
+                    >
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="annual">Annual</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
               {!editingItem && /^\d{4}-\d{2}-\d{2}$/.test(formDate) && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#475569] transition hover:border-[#C9A22E]/50 dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-300">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-bg p-3 text-xs text-fg-muted transition hover:border-border-hover">
                   <input
                     type="checkbox"
                     checked={syncToMonth}
                     onChange={(e) => setSyncToMonth(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#C9A22E] dark:accent-[#E7C86A]"
+                    className="mt-0.5 h-4 w-4 accent-accent"
                   />
                   <span>
                     Also add this amount to{' '}
-                    <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                    <span className="font-semibold text-fg">
                       {formatMonthLabel(formDate.slice(0, 7))}
                     </span>{' '}
                     Investments total
@@ -522,13 +953,13 @@ export function InvestmentsPage({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2B261C] dark:text-slate-300 dark:hover:bg-[#2B261C]/40"
+                  className="min-h-[44px] rounded-xl border border-border px-4 py-2 text-xs font-semibold text-fg-muted transition-all duration-150 hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-[0.98]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-semibold text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
+                  className="min-h-[44px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
                 >
                   {editingItem ? 'Save' : 'Add'}
                 </button>
@@ -540,29 +971,29 @@ export function InvestmentsPage({
 
       {/* Contribution Add/Edit Modal */}
       {contribModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px] dark:bg-black/70">
-          <div className="animate-modal w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#2B261C] dark:bg-[#16140F]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-[2px]">
+          <div className="card-surface animate-modal w-full max-w-sm rounded-xl p-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-                {contribModal.editing ? 'Edit contribution' : 'Add contribution'}
+              <h3 className="text-sm font-semibold text-fg">
+                {contribModal.editing ? 'Edit contribution' : 'Log contribution'}
               </h3>
               <button
                 type="button"
                 onClick={() => setContribModal(null)}
                 aria-label="Close modal"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#2B261C]/60"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 truncate text-xs text-[#64748B] dark:text-slate-400">
+            <p className="privacy-amount tabular-nums mt-1 truncate text-xs text-fg-muted">
               {contribModal.holding.name} · current total{' '}
               {formatINR(contribModal.holding.amount)}
             </p>
 
             <form onSubmit={handleContribSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#475569] dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
                   Amount (₹)
                 </label>
                 <input
@@ -574,11 +1005,11 @@ export function InvestmentsPage({
                   autoFocus
                   value={contribAmount}
                   onChange={(e) => setContribAmount(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#475569] dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
                   Date
                 </label>
                 <input
@@ -586,7 +1017,19 @@ export function InvestmentsPage({
                   required
                   value={contribDate}
                   onChange={(e) => setContribDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] outline-none focus:border-[#C9A22E] dark:border-[#2B261C] dark:bg-[#0C0B09] dark:text-slate-100 dark:focus:border-[#E7C86A]"
+                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
+                  Note (optional — units / SIP note)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Monthly SIP · 12.4 units"
+                  value={contribNote}
+                  onChange={(e) => setContribNote(e.target.value)}
+                  className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
@@ -594,13 +1037,13 @@ export function InvestmentsPage({
                 <button
                   type="button"
                   onClick={() => setContribModal(null)}
-                  className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#2B261C] dark:text-slate-300 dark:hover:bg-[#2B261C]/40"
+                  className="min-h-[44px] rounded-xl border border-border px-4 py-2 text-xs font-semibold text-fg-muted transition-all duration-150 hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-[0.98]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-semibold text-[#1C1503] hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
+                  className="min-h-[44px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
                 >
                   {contribModal.editing ? 'Save' : 'Add'}
                 </button>

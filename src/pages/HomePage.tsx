@@ -1,33 +1,36 @@
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   CalendarPlus,
-  ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  ChevronUp,
   TrendingUp,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  ComposedChart,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import { CASHBACK_CATEGORY, INCOME_CATEGORY } from '../data/defaults';
-import { useIsMobile } from '../hooks/useIsMobile';
-import type { CategoryDef, InvestmentHolding, Transaction } from '../types';
+import type {
+  CategoryDef,
+  InvestmentHolding,
+  PageId,
+  Transaction,
+} from '../types';
 import {
+  formatDateDisplay,
   formatINR,
   formatINRShort,
   formatMonthLabel,
   formatMonthShort,
+  getDaysInMonth,
 } from '../utils/format';
 
 export interface HomePageProps {
@@ -40,25 +43,67 @@ export interface HomePageProps {
   isDark: boolean;
   includeWealthInSpent: boolean;
   onToggleWealthInSpent: () => void;
+  monthlyBudget?: number;
+  onNavigate?: (page: PageId) => void;
   onOpenMonthlyEntry: () => void;
   onOpenInvestments: () => void;
 }
 
 const WEALTH_SPEND_CATEGORIES = new Set(['Investments', 'Insurance']);
 
+const CATEGORY_BAR_CLASS: Record<string, string> = {
+  'Food & Dining': 'bg-cat-food',
+  Groceries: 'bg-cat-groceries',
+  'Transportation & Travel': 'bg-cat-transport',
+  'Education & College': 'bg-cat-education',
+  'Entertainment & Subscriptions': 'bg-cat-entertainment',
+  'Mobile & Internet': 'bg-cat-mobile',
+  'Pharmacy & Healthcare': 'bg-expense',
+  'Online Shopping': 'bg-cashback',
+  Investments: 'bg-stocks',
+  'Personal Care': 'bg-lic',
+  'Family & Friends': 'bg-cat-food',
+  'Other Bills': 'bg-fg-subtle',
+  'Service & Account Charges': 'bg-fg-muted',
+  Insurance: 'bg-lic',
+  Miscellaneous: 'bg-fg-subtle',
+  'Cashback Earned': 'bg-cashback',
+  'Pocket Money': 'bg-income',
+  Scholarship: 'bg-mf',
+  Freelancing: 'bg-stocks',
+  'Gifts Received': 'bg-lic',
+  'Other Income': 'bg-income',
+  'Income / Credits': 'bg-income',
+};
+
+const FALLBACK_BAR_CLASSES = [
+  'bg-cat-food',
+  'bg-cat-transport',
+  'bg-cat-education',
+  'bg-cat-entertainment',
+  'bg-cat-mobile',
+  'bg-stocks',
+  'bg-lic',
+  'bg-cashback',
+];
+
+function getCategoryBarClass(categoryName: string, index: number): string {
+  return (
+    CATEGORY_BAR_CLASS[categoryName] ??
+    FALLBACK_BAR_CLASSES[index % FALLBACK_BAR_CLASSES.length]
+  );
+}
+
+function readCssVar(name: string): string {
+  if (typeof window === 'undefined') return '';
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 interface TrendDatum {
   monthKey: string;
   label: string;
   spent: number;
-  received: number;
-  leftOver: number;
-}
-
-interface DonutSlice {
-  name: string;
-  value: number;
-  pct: number;
-  color: string;
+  invested: number;
 }
 
 interface GenericTooltipEntry {
@@ -66,10 +111,10 @@ interface GenericTooltipEntry {
   name?: string;
   value?: number;
   color?: string;
-  payload?: TrendDatum & DonutSlice;
+  payload?: TrendDatum;
 }
 
-function SpentReceivedTooltip({
+function TrendTooltip({
   active,
   payload,
   label,
@@ -79,106 +124,29 @@ function SpentReceivedTooltip({
   label?: string;
 }) {
   if (!active || !payload || payload.length === 0) return null;
-  const datum = payload[0]?.payload;
-  const leftOver = datum?.leftOver ?? 0;
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
-      <p className="mb-1.5 font-semibold text-[#0F172A] dark:text-slate-100">
-        {label}
-      </p>
+    <div className="card-surface rounded-xl px-3.5 py-2.5 text-xs shadow-lg">
+      <p className="mb-1.5 font-semibold text-fg">{label}</p>
       <div className="space-y-1">
         {payload.map((entry) => (
           <div
             key={String(entry.dataKey ?? entry.name)}
             className="flex items-center justify-between gap-4"
           >
-            <span className="flex items-center gap-1.5 text-[#475569] dark:text-slate-300">
+            <span className="flex items-center gap-1.5 text-fg-muted">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: entry.color }}
               />
               {entry.name}
             </span>
-            <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
+            <span className="privacy-amount tabular-nums font-semibold text-fg">
               {formatINR(Number(entry.value ?? 0), { noDecimals: true })}
             </span>
           </div>
         ))}
-        {datum && (
-          <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2B261C]">
-            <span className="text-[#475569] dark:text-slate-300">
-              {leftOver < 0 ? 'Overspent by' : 'Left over'}
-            </span>
-            <span
-              className={`tabular-nums font-semibold ${
-                leftOver >= 0
-                  ? 'text-[#047857] dark:text-emerald-400'
-                  : 'text-[#B91C1C] dark:text-red-400'
-              }`}
-            >
-              {formatINR(Math.abs(leftOver), { noDecimals: true })}
-            </span>
-          </div>
-        )}
       </div>
-    </div>
-  );
-}
-
-function DonutTooltip({
-  active,
-  payload,
-  otherItems,
-}: {
-  active?: boolean;
-  payload?: GenericTooltipEntry[];
-  otherItems?: Array<{ name: string; value: number; color: string }>;
-}) {
-  if (!active || !payload || payload.length === 0) return null;
-  const slice = payload[0]?.payload;
-  if (!slice) return null;
-
-  const isOther = slice.name === 'Other' && otherItems && otherItems.length > 0;
-
-  return (
-    <div className="max-w-[220px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
-      <div className="flex items-center gap-2">
-        <span
-          className="h-2.5 w-2.5 rounded-full"
-          style={{ backgroundColor: slice.color }}
-        />
-        <span className="font-semibold text-[#0F172A] dark:text-slate-100">
-          {slice.name}
-        </span>
-      </div>
-      <p className="tabular-nums mt-1 font-bold text-[#0F172A] dark:text-slate-100">
-        {formatINR(slice.value, { noDecimals: true })}{' '}
-        <span className="font-medium text-[#64748B] dark:text-slate-400">
-          ({slice.pct}%)
-        </span>
-      </p>
-      {isOther && (
-        <div className="mt-1.5 space-y-1 border-t border-[#E2E8F0] pt-1.5 dark:border-[#2B261C]">
-          {otherItems.map((item) => (
-            <div
-              key={item.name}
-              className="flex items-center justify-between gap-3"
-            >
-              <span className="flex min-w-0 items-center gap-1.5 text-[#475569] dark:text-slate-300">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-                <span className="truncate">{item.name}</span>
-              </span>
-              <span className="tabular-nums shrink-0 font-medium text-[#0F172A] dark:text-slate-100">
-                {formatINR(item.value, { noDecimals: true })}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -189,18 +157,40 @@ export function HomePage({
   investments,
   selectedMonth,
   availableMonths,
+  onChangeMonth,
   isDark,
   includeWealthInSpent,
   onToggleWealthInSpent,
+  monthlyBudget,
+  onNavigate,
   onOpenMonthlyEntry,
   onOpenInvestments,
 }: HomePageProps) {
-  const isMobile = useIsMobile();
-  const categoryColorMap = useMemo(() => {
-    const map = new Map<string, string>();
-    categories.forEach((c) => map.set(c.name, c.color));
-    return map;
-  }, [categories]);
+  const chartColors = useMemo(
+    () => ({
+      spent: readCssVar('--expense'),
+      invested: readCssVar('--stocks'),
+      axisTick: readCssVar('--fg-muted'),
+      grid: readCssVar('--border'),
+    }),
+    // Recompute CSS variables whenever theme changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isDark]
+  );
+
+  // Cycle order: oldest -> newest -> 'ALL'
+  const monthCycle = useMemo(() => {
+    const asc = [...availableMonths].sort((a, b) => a.localeCompare(b));
+    return [...asc, 'ALL'];
+  }, [availableMonths]);
+
+  const handleStepMonth = (dir: -1 | 1) => {
+    if (monthCycle.length <= 1) return;
+    const idx = monthCycle.indexOf(selectedMonth);
+    const currentIdx = idx === -1 ? monthCycle.length - 1 : idx;
+    const nextIdx = (currentIdx + dir + monthCycle.length) % monthCycle.length;
+    onChangeMonth(monthCycle[nextIdx]);
+  };
 
   const excludedSpendCatNames = useMemo(() => {
     const set = new Set<string>();
@@ -223,14 +213,6 @@ export function HomePage({
     return transactions.filter((tx) => tx.monthKey === selectedMonth);
   }, [transactions, selectedMonth]);
 
-  const spent = useMemo(() => {
-    let total = 0;
-    for (const tx of monthTxs) {
-      if (countsAsSpend(tx)) total += tx.amount;
-    }
-    return total;
-  }, [monthTxs, countsAsSpend]);
-
   // Dashboard metrics for the selected scope (month or All Time)
   const { totalIncome, totalExpenses, cashback, availableBalance } = useMemo(() => {
     let income = 0;
@@ -252,84 +234,85 @@ export function HomePage({
     };
   }, [monthTxs, countsAsSpend]);
 
-  // 1. Donut data: Top 5 categories + "Other" (excludes wealth categories when toggle is off)
-  const { donutSlices, otherItems } = useMemo(() => {
+  // Ranked horizontal category breakdown (highest -> lowest)
+  const categoryBreakdown = useMemo(() => {
     const totals = new Map<string, number>();
+    let totalSpent = 0;
     for (const tx of monthTxs) {
       if (!countsAsSpend(tx)) continue;
       totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amount);
+      totalSpent += tx.amount;
     }
 
     const sorted = Array.from(totals.entries())
-      .map(([name, value]) => ({
-        name,
-        value,
-        color: categoryColorMap.get(name) ?? '#C9A22E',
-      }))
+      .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
 
-    if (sorted.length === 0) return { donutSlices: [] as DonutSlice[], otherItems: [] as typeof sorted };
+    const maxVal = sorted[0]?.value ?? 0;
 
-    const top5 = sorted.slice(0, 5);
-    const rest = sorted.slice(5);
-    const restSum = rest.reduce((s, r) => s + r.value, 0);
+    return sorted.map((item, idx) => ({
+      name: item.name,
+      value: item.value,
+      pct: totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0,
+      barWidthPct: maxVal > 0 ? Math.max(4, Math.round((item.value / maxVal) * 100)) : 0,
+      barClass: getCategoryBarClass(item.name, idx),
+    }));
+  }, [monthTxs, countsAsSpend]);
 
-    const combined =
-      restSum > 0
-        ? [...top5, { name: 'Other', value: restSum, color: '#94A3B8' }]
-        : top5;
+  // 6-Month Trend: Spent vs Invested across last 6 months
+  const sixMonthTrend = useMemo<TrendDatum[]>(() => {
+    const spentMap = new Map<string, number>();
+    const wealthTxMap = new Map<string, number>();
 
-    return {
-      donutSlices: combined.map((item) => ({
-        ...item,
-        pct: spent > 0 ? Math.round((item.value / spent) * 100) : 0,
-      })),
-      otherItems: rest,
-    };
-  }, [monthTxs, categoryColorMap, spent, countsAsSpend]);
-
-  const [otherExpanded, setOtherExpanded] = useState(false);
-
-  const hasMultipleMonths = availableMonths.length >= 2;
-
-  // 2. Bars: Spent vs Received by month
-  const monthlyTrendData = useMemo<TrendDatum[]>(() => {
-    const map = new Map<string, { spent: number; received: number }>();
     for (const tx of transactions) {
-      const bucket = map.get(tx.monthKey) ?? { spent: 0, received: 0 };
-      if (countsAsSpend(tx)) bucket.spent += tx.amount;
-      else if (tx.type === 'CR' || tx.category === INCOME_CATEGORY) {
-        bucket.received += tx.amount;
+      if (!/^\d{4}-\d{2}$/.test(tx.monthKey)) continue;
+      if (countsAsSpend(tx)) {
+        spentMap.set(tx.monthKey, (spentMap.get(tx.monthKey) ?? 0) + tx.amount);
       }
-      map.set(tx.monthKey, bucket);
+      if (tx.type === 'DR' && WEALTH_SPEND_CATEGORIES.has(tx.category)) {
+        wealthTxMap.set(
+          tx.monthKey,
+          (wealthTxMap.get(tx.monthKey) ?? 0) + tx.amount
+        );
+      }
     }
 
-    return Array.from(map.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([monthKey, vals]) => ({
-        monthKey,
-        label: formatMonthShort(monthKey),
-        spent: Math.round(vals.spent),
-        received: Math.round(vals.received),
-        leftOver: Math.round(vals.received - vals.spent),
+    const holdingMap = new Map<string, number>();
+    for (const h of investments) {
+      const contribs = h.contributions ?? [];
+      let contribSum = 0;
+      for (const c of contribs) {
+        contribSum += c.amount;
+        const mk = c.date?.slice(0, 7);
+        if (mk && /^\d{4}-\d{2}$/.test(mk)) {
+          holdingMap.set(mk, (holdingMap.get(mk) ?? 0) + c.amount);
+        }
+      }
+      const base = Math.max(0, h.amount - contribSum);
+      const baseMk = (h.date ?? h.createdAt?.slice(0, 10) ?? '').slice(0, 7);
+      if (base > 0 && /^\d{4}-\d{2}$/.test(baseMk)) {
+        holdingMap.set(baseMk, (holdingMap.get(baseMk) ?? 0) + base);
+      }
+    }
+
+    const allMonths = new Set<string>([
+      ...spentMap.keys(),
+      ...wealthTxMap.keys(),
+      ...holdingMap.keys(),
+    ]);
+
+    return Array.from(allMonths)
+      .sort((a, b) => a.localeCompare(b))
+      .slice(-6)
+      .map((mk) => ({
+        monthKey: mk,
+        label: formatMonthShort(mk),
+        spent: Math.round(spentMap.get(mk) ?? 0),
+        invested: Math.round(
+          Math.max(holdingMap.get(mk) ?? 0, wealthTxMap.get(mk) ?? 0)
+        ),
       }));
-  }, [transactions, countsAsSpend]);
-
-  // Spending by category across ALL recorded months (true-spend filtered)
-  const allTimeCategoryData = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const tx of transactions) {
-      if (!countsAsSpend(tx)) continue;
-      totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amount);
-    }
-    return Array.from(totals.entries())
-      .map(([name, value]) => ({
-        name,
-        value: Math.round(value),
-        color: categoryColorMap.get(name) ?? '#C9A22E',
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [transactions, countsAsSpend, categoryColorMap]);
+  }, [transactions, investments, countsAsSpend]);
 
   const { totalInvested, licTotal } = useMemo(() => {
     let inv = 0;
@@ -341,24 +324,35 @@ export function HomePage({
     return { totalInvested: inv, licTotal: lic };
   }, [investments]);
 
+  // Recent 5 transactions (newest first)
+  const recentActivity = useMemo(() => {
+    return [...transactions]
+      .sort((a, b) => {
+        const d = b.date.localeCompare(a.date);
+        if (d !== 0) return d;
+        return b.createdAt.localeCompare(a.createdAt);
+      })
+      .slice(0, 5);
+  }, [transactions]);
+
   if (transactions.length === 0) {
     return (
       <div className="mx-auto max-w-lg py-12 sm:py-20">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white px-6 py-12 text-center dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5ECD2] text-[#8A6D1F] dark:bg-[#E7C86A]/15 dark:text-[#E7C86A]">
+        <div className="card-surface rounded-xl px-6 py-12 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface-elevated text-fg">
             <CalendarPlus className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-lg font-semibold text-[#0F172A] dark:text-slate-100">
+          <h2 className="mt-4 text-lg font-semibold text-fg">
             No monthly entries yet
           </h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#64748B] dark:text-slate-400">
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-fg-muted">
             Add your spending totals for this month to see your breakdown and trends.
           </p>
           <div className="mt-6">
             <button
               type="button"
               onClick={onOpenMonthlyEntry}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-6 py-2.5 text-sm font-semibold text-[#1C1503] shadow-xs transition hover:bg-[#C9A22E] dark:bg-[#E7C86A] dark:hover:bg-[#F0D78C] dark:text-[#1C1503]"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-accent px-6 py-2.5 text-sm font-semibold text-accent-fg shadow-xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none"
             >
               <CalendarPlus className="h-4 w-4" />
               Add this month
@@ -369,506 +363,379 @@ export function HomePage({
     );
   }
 
-  const spentColor = isDark ? '#E7C86A' : '#B8860B';
-  const receivedColor = isDark ? '#7A7264' : '#3F3A33';
-  const axisTickColor = isDark ? '#A8A29E' : '#78716C';
-  const gridColor = isDark ? '#2B261C' : '#E2E8F0';
-
-  const allTimeLabelWidth = Math.min(
-    140,
-    Math.max(84, ...allTimeCategoryData.map((r) => r.name.length * 6.5))
-  );
-  const allTimeMobileHeight = Math.min(
-    520,
-    allTimeCategoryData.length * 36 + 44
-  );
-  const monthlyMobileHeight = Math.min(
-    560,
-    monthlyTrendData.length * 36 + 44
-  );
+  // Monthly budget calculations (only when viewing a specific month)
+  const showBudgetBar =
+    selectedMonth !== 'ALL' &&
+    typeof monthlyBudget === 'number' &&
+    monthlyBudget > 0;
+  const budgetPct = showBudgetBar
+    ? Math.min(100, Math.round((totalExpenses / monthlyBudget) * 100))
+    : 0;
+  const isOverBudget = showBudgetBar && totalExpenses > monthlyBudget;
+  const pacePct =
+    selectedMonth !== 'ALL' && /^\d{4}-\d{2}$/.test(selectedMonth)
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round((new Date().getDate() / getDaysInMonth(selectedMonth)) * 100)
+          )
+        )
+      : 0;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Wealth-in-spend toggle (month selector lives in the top header) */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 dark:border-[#2B261C] dark:bg-[#16140F]">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
-            Include Investments &amp; LIC in Spent
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
-            {includeWealthInSpent
-              ? 'Investments & LIC count toward Spent'
-              : 'Off — wealth-building excluded from Spent & category chart'}
-          </p>
+    <div className="mx-auto max-w-[1440px] space-y-4 sm:space-y-6">
+      {/* Centered Month Switcher + Wealth toggle */}
+      <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+        <div className="hidden sm:block sm:w-44" />
+
+        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => handleStepMonth(-1)}
+            disabled={monthCycle.length <= 1}
+            aria-label="Previous month"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg disabled:opacity-40 motion-reduce:transition-none"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="tabular-nums min-w-[140px] px-2 text-center text-sm font-semibold text-fg">
+            {formatMonthLabel(selectedMonth)}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleStepMonth(1)}
+            disabled={monthCycle.length <= 1}
+            aria-label="Next month"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg disabled:opacity-40 motion-reduce:transition-none"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={includeWealthInSpent}
-          aria-label="Include Investments & LIC in Spent"
-          onClick={onToggleWealthInSpent}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-            includeWealthInSpent
-              ? 'bg-[#D4AF37] dark:bg-[#E7C86A]'
-              : 'bg-slate-300 dark:bg-[#2B261C]'
-          }`}
-        >
-          <span
-            className="inline-block h-[18px] w-[18px] rounded-full bg-[#1C1503] shadow transition-transform"
-            style={{
-              transform: includeWealthInSpent
-                ? 'translateX(22px)'
-                : 'translateX(4px)',
-            }}
-          />
-        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={includeWealthInSpent}
+            aria-label="Include Investments & LIC in Spent"
+            onClick={onToggleWealthInSpent}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-150 hover:border-border-hover hover:text-fg motion-reduce:transition-none"
+          >
+            <span>Include Invest/LIC</span>
+            <span
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                includeWealthInSpent ? 'bg-accent' : 'bg-border'
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full transition-transform duration-150 ${
+                  includeWealthInSpent
+                    ? 'translate-x-3.5 bg-accent-fg'
+                    : 'translate-x-0.5 bg-fg-muted'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
       </div>
 
-      {/* Summary Tiles: Income / Expenses / Cashback / Balance + Invested */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-400">Total Income</p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#7FB08A] sm:text-2xl">
-            {formatINR(totalIncome, { noDecimals: true })}
-          </p>
+      {/* Hero KPI Row: 4 clean cards + Invested link pill/card */}
+      <section className="space-y-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="card-surface rounded-xl p-4 sm:p-5">
+            <p className="text-xs font-medium text-fg-muted">Income</p>
+            <p
+              key={`income-${selectedMonth}`}
+              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-income sm:text-2xl"
+            >
+              {formatINR(totalIncome, { noDecimals: true })}
+            </p>
+          </div>
+
+          <div className="card-surface rounded-xl p-4 sm:p-5">
+            <p className="text-xs font-medium text-fg-muted">Expenses</p>
+            <p
+              key={`expenses-${selectedMonth}`}
+              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-fg sm:text-2xl"
+            >
+              {formatINR(totalExpenses, { noDecimals: true })}
+            </p>
+          </div>
+
+          <div className="card-surface rounded-xl p-4 sm:p-5">
+            <p className="text-xs font-medium text-fg-muted">Cashback</p>
+            <p
+              key={`cashback-${selectedMonth}`}
+              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-cashback sm:text-2xl"
+            >
+              {formatINR(cashback, { noDecimals: true })}
+            </p>
+          </div>
+
+          <div className="card-surface rounded-xl p-4 sm:p-5">
+            <p className="text-xs font-medium text-fg-muted">Balance</p>
+            <p
+              key={`balance-${selectedMonth}`}
+              className={`animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight sm:text-2xl ${
+                availableBalance >= 0 ? 'text-income' : 'text-expense'
+              }`}
+            >
+              {formatINR(Math.abs(availableBalance), { noDecimals: true })}
+              {availableBalance < 0 && (
+                <span className="ml-1 text-[11px] font-semibold">deficit</span>
+              )}
+            </p>
+          </div>
         </div>
 
-        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-400">Total Expenses</p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-slate-100 sm:text-2xl">
-            {formatINR(totalExpenses, { noDecimals: true })}
-          </p>
-        </div>
-
-        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-400">Cashback</p>
-          <p className="tabular-nums mt-1.5 text-lg font-bold tracking-tight text-[#E7C86A] sm:text-2xl">
-            {formatINR(cashback, { noDecimals: true })}
-          </p>
-        </div>
-
-        <div className="h-full rounded-xl border border-[#2B261C] bg-[#16140F] p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-400">Available Balance</p>
-          <p
-            className={`tabular-nums mt-1.5 text-lg font-bold tracking-tight sm:text-2xl ${
-              availableBalance >= 0 ? 'text-[#7FB08A]' : 'text-red-400'
-            }`}
-          >
-            {formatINR(Math.abs(availableBalance), { noDecimals: true })}
-            {availableBalance < 0 && (
-              <span className="ml-1 text-[11px] font-semibold">deficit</span>
-            )}
-          </p>
-        </div>
-
+        {/* Compact pill/card linking straight to Total Invested */}
         <button
           type="button"
           onClick={onOpenInvestments}
-          className="col-span-2 flex h-full min-h-[44px] flex-col justify-between rounded-xl border border-[#2B261C] bg-[#16140F] p-4 text-left transition hover:border-[#E7C86A] sm:p-5 lg:col-span-1"
+          className="card-surface flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors duration-150 hover:border-border-hover motion-reduce:transition-none"
         >
-          <div className="flex w-full items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
-              <TrendingUp className="h-3.5 w-3.5 text-[#E7C86A]" />
-              Invested
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-stocks/15 text-stocks">
+              <TrendingUp className="h-4 w-4" />
             </span>
-            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-          </div>
-          <div className="mt-1.5">
-            <p className="tabular-nums text-lg font-bold tracking-tight text-slate-100 sm:text-2xl">
-              {formatINR(totalInvested, { noDecimals: true })}
-            </p>
-            {licTotal > 0 && (
-              <p className="tabular-nums mt-0.5 text-[11px] text-slate-400">
-                + {formatINR(licTotal, { noDecimals: true })} LIC paid
+            <div>
+              <p className="text-xs font-medium text-fg-muted">Total Invested</p>
+              <p className="privacy-amount tabular-nums text-sm font-bold text-fg sm:text-base">
+                {formatINR(totalInvested, { noDecimals: true })}
+                {licTotal > 0 && (
+                  <span className="ml-2 text-xs font-normal text-fg-muted">
+                    + {formatINR(licTotal, { noDecimals: true })} LIC
+                  </span>
+                )}
               </p>
-            )}
+            </div>
           </div>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted">
+            Portfolio
+            <ChevronRight className="h-4 w-4 text-fg-subtle" />
+          </span>
         </button>
       </section>
 
-      {/* Row 1: 1. Donut + 2. Spent vs Received Bars */}
+      {/* Simple Monthly Budget Bar */}
+      {showBudgetBar && (
+        <section className="card-surface rounded-xl p-4 sm:p-5">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold text-fg">
+              Monthly Budget
+            </span>
+            <span className="tabular-nums text-xs text-fg-muted">
+              <span
+                className={`privacy-amount font-semibold ${
+                  isOverBudget ? 'text-expense' : 'text-fg'
+                }`}
+              >
+                {formatINR(totalExpenses, { noDecimals: true })}
+              </span>
+              {' / '}
+              <span className="privacy-amount">
+                {formatINR(monthlyBudget, { noDecimals: true })}
+              </span>{' '}
+              spent ({budgetPct}%)
+            </span>
+          </div>
+
+          <div className="relative h-2.5 w-full overflow-visible rounded-full bg-surface-elevated">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                isOverBudget
+                  ? 'bg-expense'
+                  : budgetPct >= 85
+                    ? 'bg-cashback'
+                    : 'bg-income'
+              }`}
+              style={{ width: `${budgetPct}%` }}
+            />
+            {/* Pace tick mark showing where today sits in the month */}
+            <div
+              title={`Day ${new Date().getDate()} of ${getDaysInMonth(selectedMonth)} (${pacePct}%)`}
+              className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-fg/70"
+              style={{ left: `${pacePct}%` }}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Side-by-side on laptop, stacked on mobile: Category Breakdown + 6-Month Trend */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
-        {/* 1. Donut: Spending by category (Top 5 + Other, total in centre) */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Spending by category
+        {/* Ranked Horizontal Category Breakdown */}
+        <section className="card-surface rounded-xl p-4 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-fg">
+              Category Breakdown
             </h2>
-            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+            <span className="tabular-nums text-[11px] text-fg-muted">
               {formatMonthLabel(selectedMonth)}
             </span>
           </div>
 
-          {donutSlices.length === 0 ? (
-            <p className="py-12 text-center text-xs text-[#64748B] dark:text-slate-400">
+          {categoryBreakdown.length === 0 ? (
+            <p className="py-12 text-center text-xs text-fg-muted">
               No spending recorded for this selection.
             </p>
           ) : (
-            <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-[200px_1fr]">
-              <div className="relative mx-auto h-[200px] w-[200px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={donutSlices}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={88}
-                      paddingAngle={2}
-                      stroke="none"
-                      className="cursor-pointer"
-                      onClick={(entry) => {
-                        const name = (entry as { name?: string })?.name;
-                        if (name === 'Other') setOtherExpanded((v) => !v);
-                      }}
-                    >
-                      {donutSlices.map((slice) => (
-                        <Cell key={slice.name} fill={slice.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      content={<DonutTooltip otherItems={otherItems} />}
+            <div className="space-y-3">
+              {categoryBreakdown.map((item) => (
+                <div key={item.name} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-medium text-fg">
+                      {item.name}
+                    </span>
+                    <span className="tabular-nums shrink-0 text-fg-muted">
+                      <span className="privacy-amount font-semibold text-fg">
+                        {formatINR(item.value, { noDecimals: true })}
+                      </span>{' '}
+                      <span>({item.pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${item.barClass}`}
+                      style={{ width: `${item.barWidthPct}%` }}
                     />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-[10px] font-medium uppercase tracking-wide text-[#64748B] dark:text-slate-400">
-                    Spent
-                  </span>
-                  <span className="tabular-nums mt-0.5 text-sm font-bold text-[#0F172A] dark:text-slate-100">
-                    {formatINR(spent, { noDecimals: true })}
-                  </span>
+                  </div>
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                {donutSlices.map((slice) => {
-                  const isOtherExpandable =
-                    slice.name === 'Other' && otherItems.length > 0;
-                  return (
-                    <div key={slice.name}>
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: slice.color }}
-                          />
-                          {isOtherExpandable ? (
-                            <button
-                              type="button"
-                              onClick={() => setOtherExpanded((v) => !v)}
-                              className="flex min-w-0 items-center gap-1 truncate font-medium text-[#0F172A] dark:text-slate-100"
-                              aria-expanded={otherExpanded}
-                            >
-                              <span className="truncate">{slice.name}</span>
-                              {otherExpanded ? (
-                                <ChevronUp className="h-3 w-3 shrink-0 text-[#64748B]" />
-                              ) : (
-                                <ChevronDown className="h-3 w-3 shrink-0 text-[#64748B]" />
-                              )}
-                            </button>
-                          ) : (
-                            <span className="truncate font-medium text-[#0F172A] dark:text-slate-100">
-                              {slice.name}
-                            </span>
-                          )}
-                        </div>
-                        <span className="tabular-nums shrink-0 font-semibold text-[#0F172A] dark:text-slate-100">
-                          {formatINR(slice.value, { noDecimals: true })}{' '}
-                          <span className="font-normal text-[#64748B] dark:text-slate-400">
-                            ({slice.pct}%)
-                          </span>
-                        </span>
-                      </div>
-
-                      {isOtherExpandable && otherExpanded && (
-                        <div className="ml-4.5 mt-1 space-y-1 border-l-2 border-slate-200 pl-3 dark:border-[#2B261C]">
-                          {otherItems.map((item) => (
-                            <div
-                              key={item.name}
-                              className="flex items-center justify-between gap-2 text-[11px]"
-                            >
-                              <span className="flex min-w-0 items-center gap-1.5 text-[#475569] dark:text-slate-400">
-                                <span
-                                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <span className="truncate">{item.name}</span>
-                              </span>
-                              <span className="tabular-nums shrink-0 font-medium text-[#0F172A] dark:text-slate-200">
-                                {formatINR(item.value, { noDecimals: true })}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              ))}
             </div>
           )}
         </section>
 
-        {/* 2. Spending by category — all recorded months */}
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Spending by category
+        {/* 6-Month Trend Bar Chart: Spent vs Invested */}
+        <section className="card-surface rounded-xl p-4 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-fg">
+              6-Month Trend
             </h2>
-            <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-              All months
+            <span className="text-[11px] text-fg-muted">
+              Spent vs Invested
             </span>
           </div>
 
-          {allTimeCategoryData.length === 0 ? (
-            <p className="py-12 text-center text-xs text-[#64748B] dark:text-slate-400">
-              No spending recorded yet.
-            </p>
+          {sixMonthTrend.length === 0 ? (
+            <div className="flex h-[240px] items-center justify-center text-center">
+              <p className="text-xs font-medium text-fg-muted">
+                Add entries to see 6-month trends
+              </p>
+            </div>
           ) : (
-            <div
-              className="w-full"
-              style={{ height: isMobile ? allTimeMobileHeight : 300 }}
-            >
+            <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                {isMobile ? (
-                  <BarChart
-                    data={allTimeCategoryData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 40, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      horizontal={false}
-                      stroke={gridColor}
-                    />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v: number) => formatINRShort(v)}
-                      tick={{ fontSize: 10, fill: axisTickColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={allTimeLabelWidth}
-                      tick={{ fontSize: 10, fill: axisTickColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (!active || !payload || payload.length === 0)
-                          return null;
-                        const row = payload[0]?.payload as
-                          | { name?: string; value?: number; color?: string }
-                          | undefined;
-                        if (!row) return null;
-                        return (
-                          <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: row.color }}
-                              />
-                              <span className="font-semibold text-[#0F172A] dark:text-slate-100">
-                                {row.name}
-                              </span>
-                            </div>
-                            <p className="tabular-nums mt-1 font-bold text-[#0F172A] dark:text-slate-100">
-                              {formatINR(row.value ?? 0, { noDecimals: true })}
-                            </p>
-                          </div>
-                        );
-                      }}
-                    />
-                    <Bar
-                      dataKey="value"
-                      name="Spent"
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={18}
-                    >
-                      {allTimeCategoryData.map((row) => (
-                        <Cell key={row.name} fill={row.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                ) : (
                 <BarChart
-                  data={allTimeCategoryData}
+                  data={sixMonthTrend}
                   margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={chartColors.grid}
+                  />
                   <XAxis
-                    dataKey="name"
-                    tick={{ fontSize: 10, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: chartColors.axisTick }}
+                    axisLine={{ stroke: chartColors.grid }}
                     tickLine={false}
-                    interval={0}
-                    angle={-35}
-                    textAnchor="end"
-                    height={60}
                   />
                   <YAxis
                     tickFormatter={(v: number) => formatINRShort(v)}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
+                    tick={{ fontSize: 11, fill: chartColors.axisTick }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || payload.length === 0) return null;
-                      const row = payload[0]?.payload as
-                        | { name?: string; value?: number; color?: string }
-                        | undefined;
-                      if (!row) return null;
-                      return (
-                        <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs shadow-lg dark:border-[#2B261C] dark:bg-[#16140F]">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: row.color }}
-                            />
-                            <span className="font-semibold text-[#0F172A] dark:text-slate-100">
-                              {row.name}
-                            </span>
-                          </div>
-                          <p className="tabular-nums mt-1 font-bold text-[#0F172A] dark:text-slate-100">
-                            {formatINR(row.value ?? 0, { noDecimals: true })}
-                          </p>
-                        </div>
-                      );
-                    }}
+                  <Tooltip content={<TrendTooltip />} />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                  <Bar
+                    dataKey="spent"
+                    name="Spent"
+                    fill={chartColors.spent}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={24}
                   />
                   <Bar
-                    dataKey="value"
-                    name="Spent"
+                    dataKey="invested"
+                    name="Invested"
+                    fill={chartColors.invested}
                     radius={[4, 4, 0, 0]}
-                    maxBarSize={36}
-                  >
-                    {allTimeCategoryData.map((row) => (
-                      <Cell key={row.name} fill={row.color} />
-                    ))}
-                  </Bar>
+                    maxBarSize={24}
+                  />
                 </BarChart>
-                )}
               </ResponsiveContainer>
             </div>
           )}
         </section>
       </div>
 
-      {/* 3. Bars: Spent vs Received by month */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 dark:border-[#2B261C] dark:bg-[#16140F]">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
-              Spent vs Received
-            </h2>
-            {hasMultipleMonths && (
-              <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-                All months
-              </span>
-            )}
-          </div>
+      {/* Recent Activity (Last 5 Entries) */}
+      <section className="card-surface rounded-xl p-4 sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-fg">Recent Activity</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate?.('transactions')}
+            className="text-xs font-medium text-fg-muted transition-colors duration-150 hover:text-fg motion-reduce:transition-none"
+          >
+            View all →
+          </button>
+        </div>
 
-          {!hasMultipleMonths ? (
-            <div className="flex h-[220px] items-center justify-center text-center">
-              <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
-                Add one more month to see trends
-              </p>
-            </div>
-          ) : (
-            <div
-              className="w-full"
-              style={{ height: isMobile ? monthlyMobileHeight : 220 }}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                {isMobile ? (
-                  <ComposedChart
-                    data={monthlyTrendData}
-                    layout="vertical"
-                    margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+        <div className="divide-y divide-border">
+          {recentActivity.map((tx, idx) => {
+            const isIncome = tx.type === 'CR';
+            return (
+              <div
+                key={tx.id}
+                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-elevated ${
+                      isIncome ? 'text-income' : 'text-fg-muted'
+                    }`}
                   >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      horizontal={false}
-                      stroke={gridColor}
-                    />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v: number) => formatINRShort(v)}
-                      tick={{ fontSize: 10, fill: axisTickColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="label"
-                      width={52}
-                      tick={{ fontSize: 10, fill: axisTickColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip content={<SpentReceivedTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-                    <Bar
-                      dataKey="spent"
-                      name="Spent"
-                      fill={spentColor}
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={12}
-                    />
-                    <Bar
-                      dataKey="received"
-                      name="Received"
-                      fill={receivedColor}
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={12}
-                    />
-                  </ComposedChart>
-                ) : (
-                <ComposedChart
-                  data={monthlyTrendData}
-                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                    {isIncome ? (
+                      <ArrowDownLeft className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${getCategoryBarClass(
+                          tx.category,
+                          idx
+                        )}`}
+                      />
+                      <p className="truncate text-xs font-semibold text-fg sm:text-sm">
+                        {tx.description?.trim() || tx.category}
+                      </p>
+                    </div>
+                    <p className="tabular-nums mt-0.5 text-[11px] text-fg-muted">
+                      {tx.category} · {formatDateDisplay(tx.date)}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`privacy-amount tabular-nums shrink-0 text-xs font-semibold sm:text-sm ${
+                    isIncome ? 'text-income' : 'text-fg'
+                  }`}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={{ stroke: gridColor }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => formatINRShort(v)}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<SpentReceivedTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                  <Bar
-                    dataKey="spent"
-                    name="Spent"
-                    fill={spentColor}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={24}
-                  />
-                  <Bar
-                    dataKey="received"
-                    name="Received"
-                    fill={receivedColor}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={24}
-                  />
-                </ComposedChart>
-                )}
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
+                  {formatINR(isIncome ? tx.amount : -tx.amount, {
+                    showSign: true,
+                    noDecimals: true,
+                  })}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
