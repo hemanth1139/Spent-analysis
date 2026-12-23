@@ -1,23 +1,10 @@
-import {
-  CalendarPlus,
-  Eye,
-  EyeOff,
-  Home,
-  ListOrdered,
-  LogOut,
-  Plus,
-  Search,
-  Settings,
-  TrendingUp,
-  User,
-} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { BottomNav } from './components/BottomNav';
 import { CommandSearchModal } from './components/CommandSearchModal';
 import { ConfirmModal } from './components/ConfirmModal';
-import { AppLogo } from './components/Logo';
+import { ResponsiveShell } from './components/layout/ResponsiveShell';
 import { ToastContainer } from './components/ToastContainer';
-import { useTheme } from './hooks/useTheme';
+import { ThemeLabDock } from './components/ui/ThemeLabDock';
+import { useTheme } from './theme/ThemeProvider';
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_CATEGORIES,
@@ -71,14 +58,6 @@ import {
   saveTransactions,
 } from './utils/storage';
 
-const NAV_LINKS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'monthly', label: 'Entry', icon: CalendarPlus },
-  { id: 'transactions', label: 'Transactions', icon: ListOrdered },
-  { id: 'investments', label: 'Invest', icon: TrendingUp },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
-
 const LEDGER_WIPE_KEY = 'kotak-ledger-ledger-wipe-v1';
 
 function readLedgerWipeFlag(cloudSession?: CloudSessionProps): boolean {
@@ -126,16 +105,25 @@ export function App({ cloudSession }: AppProps = {}) {
   const [settings, setSettings] = useState<AppSettings>(() =>
     cloudSession ? cloudSession.initialData.settings : loadSettings()
   );
-  const [privacyMode, setPrivacyMode] = useState<boolean>(
-    () => (cloudSession ? cloudSession.initialData.settings : loadSettings()).privacyModeDefault === true
-  );
+  const { isDark, privacyMode, togglePrivacy, setPrivacyMode } = useTheme();
 
+  const privacyInitSyncedRef = useRef(false);
   useEffect(() => {
-    document.documentElement.setAttribute(
-      'data-privacy',
-      privacyMode ? 'true' : 'false'
-    );
-  }, [privacyMode]);
+    if (privacyInitSyncedRef.current) return;
+    privacyInitSyncedRef.current = true;
+    try {
+      if (localStorage.getItem('rupeelog-privacy') === null) {
+        const initialSettings = cloudSession
+          ? cloudSession.initialData.settings
+          : loadSettings();
+        if (initialSettings.privacyModeDefault !== undefined) {
+          setPrivacyMode(initialSettings.privacyModeDefault === true);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [cloudSession, setPrivacyMode]);
 
   useEffect(() => {
     setNumberFormatLocale(settings.numberFormat ?? 'en-IN');
@@ -147,8 +135,6 @@ export function App({ cloudSession }: AppProps = {}) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [monthlyDirty, setMonthlyDirty] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -160,20 +146,6 @@ export function App({ cloudSession }: AppProps = {}) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  useEffect(() => {
-    if (!profileMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (
-        profileMenuRef.current &&
-        !profileMenuRef.current.contains(e.target as Node)
-      ) {
-        setProfileMenuOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', onMouseDown);
-    return () => window.removeEventListener('mousedown', onMouseDown);
-  }, [profileMenuOpen]);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const txs = cloudSession ? cloudSession.initialData.transactions : loadTransactions();
@@ -330,8 +302,6 @@ export function App({ cloudSession }: AppProps = {}) {
   useEffect(() => {
     if (!isCloud) saveSettings(settings);
   }, [settings, isCloud]);
-
-  const { isDark } = useTheme();
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -1024,164 +994,20 @@ export function App({ cloudSession }: AppProps = {}) {
   }, [cloudSession, runCloudSync, addToast]);
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
-      <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-40 border-b border-border bg-header-bg backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-            <button
-              type="button"
-              onClick={() => navigate('home')}
-              className="flex shrink-0 items-center gap-2.5 text-left transition-opacity duration-150 hover:opacity-90 motion-reduce:transition-none"
-            >
-              <AppLogo className="h-7 w-7 shrink-0 rounded-lg" />
-              <span className="text-base font-bold tracking-tight text-fg">
-                RupeeLog
-              </span>
-            </button>
-
-            <nav
-              className="hidden items-center gap-1 md:flex lg:gap-1.5"
-              aria-label="Main navigation"
-            >
-              {NAV_LINKS.map((link) => {
-                const Icon = link.icon;
-                const isActive = activePage === link.id;
-                return (
-                  <button
-                    key={link.id}
-                    type="button"
-                    onClick={() => navigate(link.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13.5px] transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none ${
-                      isActive
-                        ? 'border border-border-hover/60 bg-nav-active-bg font-semibold text-nav-active-fg'
-                        : 'font-medium text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
-                    }`}
-                  >
-                    <Icon
-                      className="h-4 w-4 shrink-0"
-                      strokeWidth={isActive ? 2.1 : 1.75}
-                    />
-                    <span>{link.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="hidden h-9 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 text-xs text-fg-muted transition-colors duration-150 hover:border-border-hover hover:text-fg md:inline-flex md:w-44 lg:w-52 motion-reduce:transition-none"
-              >
-                <Search className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
-                <span className="flex-1 text-left">Search...</span>
-                <kbd className="rounded-md border border-border bg-surface-elevated px-1.5 py-0.5 font-sans text-[10px] font-medium text-fg-subtle">
-                  Ctrl K
-                </kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPrivacyMode((prev) => !prev)}
-                aria-label="Toggle privacy mode"
-                aria-pressed={privacyMode}
-                title={privacyMode ? 'Show amounts' : 'Hide amounts'}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors duration-150 motion-reduce:transition-none ${
-                  privacyMode
-                    ? 'border-border-hover bg-nav-active-bg text-nav-active-fg'
-                    : 'border-border bg-surface text-fg-muted hover:border-border-hover hover:text-fg'
-                }`}
-              >
-                {privacyMode ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('monthly')}
-                className="hidden h-9 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-semibold text-accent-fg shadow-xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] md:inline-flex motion-reduce:transition-none"
-              >
-                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                <span>Log entry</span>
-              </button>
-
-              {cloudSession ? (
-                <div className="relative" ref={profileMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => setProfileMenuOpen((prev) => !prev)}
-                    aria-label="Account menu"
-                    aria-expanded={profileMenuOpen}
-                    title={cloudSession.email}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
-                      profileMenuOpen
-                        ? 'border-border-hover bg-nav-active-bg text-nav-active-fg'
-                        : 'border-border bg-surface-hover text-fg hover:border-border-hover'
-                    }`}
-                  >
-                    {cloudSession.email.charAt(0).toUpperCase() || <User className="h-4 w-4" />}
-                  </button>
-
-                  {profileMenuOpen && (
-                    <div className="card-surface animate-modal absolute right-0 mt-2 w-56 overflow-hidden rounded-xl p-1.5 shadow-xl">
-                      <div className="border-b border-border px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
-                          Signed in as
-                        </p>
-                        <p className="mt-0.5 truncate text-xs font-medium text-fg">
-                          {cloudSession.email}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          navigate('settings');
-                        }}
-                        className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-fg transition-colors duration-150 hover:bg-surface-hover motion-reduce:transition-none"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-fg-muted" />
-                        Settings
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          void cloudSession.onSignOut();
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-expense transition-colors duration-150 hover:bg-expense/10 motion-reduce:transition-none"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        Sign out
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate('settings')}
-                  aria-label="Settings"
-                  title="Settings"
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150 motion-reduce:transition-none ${
-                    activePage === 'settings'
-                      ? 'border-border-hover bg-nav-active-bg text-nav-active-fg'
-                      : 'border-border bg-surface-hover text-fg-muted hover:border-border-hover hover:text-fg'
-                  }`}
-                >
-                  <User className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <main className="w-full flex-1 p-4 pb-24 sm:p-6 md:pb-8">
-          <div key={activePage} className="animate-view-enter">
+    <div className="min-h-screen text-fg">
+      <ResponsiveShell
+        activePage={activePage}
+        onNavigate={navigate}
+        onOpenSearch={() => setSearchOpen(true)}
+        privacyMode={privacyMode}
+        onTogglePrivacy={togglePrivacy}
+        cloudSession={
+          cloudSession
+            ? { email: cloudSession.email, onSignOut: cloudSession.onSignOut }
+            : undefined
+        }
+      >
+        <div key={activePage} className="fx-enter">
           {activePage === 'home' && (
             <HomePage
               transactions={transactions}
@@ -1266,11 +1092,10 @@ export function App({ cloudSession }: AppProps = {}) {
               } as unknown as Partial<ComponentProps<typeof SettingsPage>>)}
             />
           )}
-          </div>
-        </main>
-      </div>
+        </div>
+      </ResponsiveShell>
 
-      <BottomNav activePage={activePage} onNavigate={navigate} />
+      <ThemeLabDock />
 
       <ConfirmModal
         open={demoConfirmOpen}

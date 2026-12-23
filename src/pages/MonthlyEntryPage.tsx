@@ -1,33 +1,11 @@
 import { Calendar, Check, Copy, Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import { CategoryIconTile } from '../components/ui/CategoryIconTile';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { getCategoryDirection } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
 import { formatINR, formatMonthLabel, getPreviousMonthKey, getTodayISO } from '../utils/format';
-
-const CATEGORY_DOT_CLASS: Record<string, string> = {
-  'Food & Dining': 'bg-cat-food',
-  Groceries: 'bg-cat-groceries',
-  'Transportation & Travel': 'bg-cat-transport',
-  'Education & College': 'bg-cat-education',
-  'Entertainment & Subscriptions': 'bg-cat-entertainment',
-  'Mobile & Internet': 'bg-cat-mobile',
-  'Pharmacy & Healthcare': 'bg-expense',
-  'Online Shopping': 'bg-cashback',
-  Investments: 'bg-stocks',
-  'Personal Care': 'bg-lic',
-  'Family & Friends': 'bg-cat-food',
-  'Other Bills': 'bg-fg-subtle',
-  'Service & Account Charges': 'bg-fg-muted',
-  Insurance: 'bg-lic',
-  Miscellaneous: 'bg-fg-subtle',
-  'Cashback Earned': 'bg-cashback',
-  'Pocket Money': 'bg-income',
-  Scholarship: 'bg-mf',
-  Freelancing: 'bg-stocks',
-  'Gifts Received': 'bg-lic',
-  'Other Income': 'bg-income',
-  'Income / Credits': 'bg-income',
-};
 
 const RECURRING_BILL_CATEGORIES = new Set([
   'Mobile & Internet',
@@ -40,11 +18,7 @@ const RECURRING_BILL_CATEGORIES = new Set([
 
 const QUICK_PRESETS = [100, 250, 500] as const;
 
-function getCategoryDotClass(categoryName: string): string {
-  return CATEGORY_DOT_CLASS[categoryName] ?? 'bg-fg-subtle';
-}
-
-interface MonthlyEntryPageProps {
+export interface MonthlyEntryPageProps {
   categories: CategoryDef[];
   transactions: Transaction[];
   initialMonth?: string;
@@ -329,99 +303,6 @@ export function MonthlyEntryPage({
     onSaveMonth(monthKey, entries);
   };
 
-  const renderCategoryRow = (cat: CategoryDef) => {
-    const saved = savedAmounts[cat.name] ?? 0;
-    const lastMo = prevSavedAmounts[cat.name] ?? 0;
-    const overriding = cat.name in overrides;
-    const addedVal = parsePositive(amounts[cat.name]);
-    const nextTotal = effectiveTotal(cat.name);
-    const showPreview = overriding ? nextTotal !== saved : addedVal > 0;
-    const isFocused = focusedCat === cat.name;
-
-    return (
-      <div
-        key={cat.id}
-        className="flex min-h-[44px] flex-col gap-2 rounded-lg px-3 py-2.5 transition-colors odd:bg-surface-hover/25 hover:bg-surface-hover/60 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
-      >
-        <div className="min-w-0 flex-1 sm:pt-1.5">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`h-2.5 w-2.5 shrink-0 rounded-full ${getCategoryDotClass(cat.name)}`}
-            />
-            <span className="truncate text-xs font-medium text-fg sm:text-sm">
-              {cat.name}
-            </span>
-          </div>
-          {(saved > 0 || lastMo > 0 || overriding) && (
-            <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-1.5 pl-5 text-[11px] text-fg-muted">
-              {saved > 0 && (
-                <span>
-                  Saved:{' '}
-                  <span className="privacy-amount">
-                    {formatINR(saved, { noDecimals: true })}
-                  </span>
-                  {overriding && ' → editing total'}
-                </span>
-              )}
-              {saved > 0 && lastMo > 0 && <span aria-hidden="true">·</span>}
-              {lastMo > 0 && (
-                <span>
-                  Last mo:{' '}
-                  <span className="privacy-amount">
-                    {formatINR(lastMo, { noDecimals: true })}
-                  </span>
-                </span>
-              )}
-              {saved > 0 && !overriding && (
-                <button
-                  type="button"
-                  onClick={() => startEditTotal(cat.name)}
-                  aria-label={`Edit total for ${cat.name}`}
-                  title="Overwrite saved total"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-                >
-                  <Pencil className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex w-full shrink-0 flex-col items-stretch sm:w-auto sm:items-end">
-          <div className="flex items-center gap-2">
-            {showPreview && (
-              <span className="privacy-amount tabular-nums shrink-0 text-xs font-semibold text-fg-muted whitespace-nowrap">
-                → {formatINR(nextTotal, { noDecimals: true })}
-              </span>
-            )}
-            {renderAmountInput(
-              cat.name,
-              overriding
-                ? `Set total for ${cat.name}`
-                : `Add amount for ${cat.name}`
-            )}
-          </div>
-
-          {isFocused && (
-            <div className="mt-1.5 flex items-center justify-end gap-1.5">
-              {QUICK_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleAddPreset(cat.name, preset)}
-                  className="privacy-amount tabular-nums inline-flex min-h-[28px] items-center rounded-full border border-border bg-bg px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-95"
-                >
-                  +₹{preset}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
   const renderAmountInput = (catName: string, ariaLabel: string) => {
     const overriding = catName in overrides;
     return (
@@ -444,7 +325,7 @@ export function MonthlyEntryPage({
               ? setOverrides((prev) => ({ ...prev, [catName]: e.target.value }))
               : setAmounts((prev) => ({ ...prev, [catName]: e.target.value }))
           }
-          className={`input-base tabular-nums min-h-[44px] w-full py-2 pr-3 pl-8 text-right text-sm font-semibold ${
+          className={`fx-input tabular-nums min-h-[44px] w-full py-2 pr-3 pl-8 text-right text-sm font-semibold ${
             overriding ? 'border-border-hover' : ''
           }`}
         />
@@ -463,13 +344,110 @@ export function MonthlyEntryPage({
     );
   };
 
+  const renderCategoryRow = (cat: CategoryDef) => {
+    const saved = savedAmounts[cat.name] ?? 0;
+    const lastMo = prevSavedAmounts[cat.name] ?? 0;
+    const overriding = cat.name in overrides;
+    const addedVal = parsePositive(amounts[cat.name]);
+    const nextTotal = effectiveTotal(cat.name);
+    const showPreview = overriding ? nextTotal !== saved : addedVal > 0;
+    const isFocused = focusedCat === cat.name;
+
+    return (
+      <div
+        key={cat.id}
+        className="flex min-h-[56px] flex-col gap-2.5 rounded-xl border border-transparent px-3 py-2.5 transition-colors hover:border-border hover:bg-surface-hover/45 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <CategoryIconTile category={cat.name} size="sm" className="mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-fg sm:text-sm">
+              {cat.name}
+            </p>
+            {(saved > 0 || lastMo > 0 || overriding) && (
+              <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
+                {saved > 0 && (
+                  <span>
+                    Saved:{' '}
+                    <span data-amount="" className="privacy-amount tabular-nums">
+                      {formatINR(saved, { noDecimals: true })}
+                    </span>
+                    {overriding && ' → editing total'}
+                  </span>
+                )}
+                {saved > 0 && lastMo > 0 && <span aria-hidden="true">·</span>}
+                {lastMo > 0 && (
+                  <span>
+                    Last mo:{' '}
+                    <span data-amount="" className="privacy-amount tabular-nums">
+                      {formatINR(lastMo, { noDecimals: true })}
+                    </span>
+                  </span>
+                )}
+                {saved > 0 && !overriding && (
+                  <button
+                    type="button"
+                    onClick={() => startEditTotal(cat.name)}
+                    aria-label={`Edit total for ${cat.name}`}
+                    title="Overwrite saved total"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex w-full shrink-0 flex-col items-stretch sm:w-auto sm:items-end">
+          <div className="flex items-center gap-2">
+            {showPreview && (
+              <span className="fx-enter inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-xs font-semibold text-fg-muted whitespace-nowrap">
+                <span>→</span>
+                <AnimatedNumber value={nextTotal} noDecimals />
+              </span>
+            )}
+            {renderAmountInput(
+              cat.name,
+              overriding
+                ? `Set total for ${cat.name}`
+                : `Add amount for ${cat.name}`
+            )}
+          </div>
+
+          {isFocused && (
+            <div className="fx-enter mt-1.5 flex items-center justify-end gap-1.5">
+              {QUICK_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleAddPreset(cat.name, preset)}
+                  className="tabular-nums inline-flex min-h-[28px] items-center rounded-full border border-border bg-bg px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-95"
+                >
+                  +₹{preset}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const rollingAddTotal = addingSpent + addingReceived;
+
   return (
-    <div className="animate-view-enter mx-auto w-full max-w-5xl space-y-4 px-4 sm:space-y-6 sm:px-6">
-      {/* Month Picker + Saved Month Pills */}
-      <section className="card-surface rounded-xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-5">
+      {/* Month Header Card */}
+      <SpotlightCard
+        className="fx-enter p-4 sm:p-6"
+        style={{ animationDelay: '0ms' }}
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-fg">
+            <h2 className="fx-heading text-base font-semibold text-fg">
               Monthly Entry
             </h2>
             <p className="mt-0.5 text-xs text-fg-muted">
@@ -512,7 +490,8 @@ export function MonthlyEntryPage({
               required
               value={monthKey}
               onChange={(e) => handleSelectMonth(e.target.value)}
-              className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
+              style={{ colorScheme: 'inherit' }}
+              className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
             />
           </div>
         </div>
@@ -538,123 +517,136 @@ export function MonthlyEntryPage({
             ))}
           </div>
         )}
-      </section>
+      </SpotlightCard>
 
       {/* Spending Categories Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="card-surface rounded-xl p-4 sm:p-6"
-      >
-        <h3 className="mb-3 text-sm font-semibold text-fg">
-          Add monthly totals
-        </h3>
-        <p className="mb-3 text-[11px] text-fg-muted">
-          Type an amount to <span className="font-semibold text-fg">add</span> to the saved
-          total, or tap the pencil next to a saved amount to{' '}
-          <span className="font-semibold text-fg">overwrite</span> it directly. For
-          individual entries with dates and descriptions, use the Transactions
-          page.
-        </p>
+      <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+        <SpotlightCard
+          className="fx-enter p-4 sm:p-6"
+          style={{ animationDelay: '60ms' }}
+        >
+          <h3 className="mb-2 text-sm font-semibold text-fg">
+            Add monthly totals
+          </h3>
+          <p className="mb-4 text-[11px] text-fg-muted">
+            Type an amount to <span className="font-semibold text-fg">add</span> to the saved
+            total, or tap the pencil next to a saved amount to{' '}
+            <span className="font-semibold text-fg">overwrite</span> it directly. For
+            individual entries with dates and descriptions, use the Transactions
+            page.
+          </p>
 
-        <div className="space-y-5">
-          <div>
-            <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-expense uppercase">
-              Expenses
-            </h4>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2">
-              {expenseCategories.map(renderCategoryRow)}
+          <div className="space-y-6">
+            <div>
+              <h4 className="mb-2 text-[11px] font-semibold tracking-wide text-expense uppercase">
+                Expenses
+              </h4>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {expenseCategories.map(renderCategoryRow)}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="mb-2 text-[11px] font-semibold tracking-wide text-income uppercase">
+                Income
+              </h4>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {incomeCategories.map(renderCategoryRow)}
+              </div>
             </div>
           </div>
 
-          <div>
-            <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-income uppercase">
-              Income
-            </h4>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2">
-              {incomeCategories.map(renderCategoryRow)}
-            </div>
-          </div>
-        </div>
+          {/* Live Summary */}
+          <div className="mt-6 rounded-xl border border-border bg-bg p-4">
+            {(addingSpent > 0 || addingReceived > 0 || hasAnyEdit) && (
+              <p className="tabular-nums mb-3 text-xs font-medium text-fg">
+                New total to add:{' '}
+                <AnimatedNumber
+                  value={rollingAddTotal}
+                  showSign={rollingAddTotal > 0}
+                  noDecimals
+                />
+                {(addingSpent > 0 || addingReceived > 0) && (
+                  <span className="ml-1.5 font-normal text-fg-muted">
+                    (<AnimatedNumber value={addingSpent} noDecimals /> spent
+                    {addingReceived > 0 && (
+                      <>
+                        {' · '}
+                        <AnimatedNumber value={addingReceived} noDecimals /> received
+                      </>
+                    )}
+                    )
+                  </span>
+                )}
+              </p>
+            )}
 
-        {/* Live Summary */}
-        <div className="mt-5 rounded-xl border border-border bg-bg p-4">
-          {(addingSpent > 0 || addingReceived > 0 || hasAnyEdit) && (
-            <p className="tabular-nums mb-3 text-xs font-medium text-fg">
-              New total to add:{' '}
-              <span className="privacy-amount">
-                {addingSpent + addingReceived > 0
-                  ? `+${formatINR(addingSpent + addingReceived, { noDecimals: true })}`
-                  : formatINR(0, { noDecimals: true })}
-              </span>
-              {(addingSpent > 0 || addingReceived > 0) && (
-                <span className="ml-1 font-normal text-fg-muted">
-                  (
-                  <span className="privacy-amount">
-                    {formatINR(addingSpent, { noDecimals: true })}
-                  </span>{' '}
-                  spent
-                  {addingReceived > 0 && (
+            <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
+              <div>
+                <p className="text-[11px] font-medium text-fg-muted">
+                  Month spent
+                </p>
+                <p className="mt-0.5">
+                  <AnimatedNumber
+                    value={newTotalSpent}
+                    noDecimals
+                    className="text-sm font-bold text-fg sm:text-base"
+                  />
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-fg-muted">
+                  Received
+                </p>
+                <p className="mt-0.5">
+                  <AnimatedNumber
+                    value={newTotalReceived}
+                    noDecimals
+                    className="text-sm font-bold text-income sm:text-base"
+                  />
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-fg-muted">
+                  {newLeftOver >= 0 ? 'Left over' : 'Status'}
+                </p>
+                <p
+                  className={`mt-0.5 text-sm font-bold sm:text-base ${
+                    newLeftOver >= 0 ? 'text-income' : 'text-expense'
+                  }`}
+                >
+                  {newLeftOver >= 0 ? (
+                    <AnimatedNumber value={newLeftOver} noDecimals />
+                  ) : (
                     <>
-                      {' · '}
-                      <span className="privacy-amount">
-                        {formatINR(addingReceived, { noDecimals: true })}
-                      </span>{' '}
-                      received
+                      Overspent by{' '}
+                      <AnimatedNumber value={Math.abs(newLeftOver)} noDecimals />
                     </>
                   )}
-                  )
-                </span>
-              )}
-            </p>
-          )}
-
-          <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
-            <div>
-              <p className="text-[11px] font-medium text-fg-muted">
-                Month spent
-              </p>
-              <p className="privacy-amount tabular-nums mt-0.5 text-sm font-bold text-fg sm:text-base">
-                {formatINR(newTotalSpent, { noDecimals: true })}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium text-fg-muted">
-                Received
-              </p>
-              <p className="privacy-amount tabular-nums mt-0.5 text-sm font-bold text-income sm:text-base">
-                {formatINR(newTotalReceived, { noDecimals: true })}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium text-fg-muted">
-                {newLeftOver >= 0 ? 'Left over' : 'Status'}
-              </p>
-              <p
-                className={`privacy-amount tabular-nums mt-0.5 text-sm font-bold sm:text-base ${
-                  newLeftOver >= 0 ? 'text-income' : 'text-expense'
-                }`}
-              >
-                {newLeftOver >= 0
-                  ? formatINR(newLeftOver, { noDecimals: true })
-                  : `Overspent by ${formatINR(Math.abs(newLeftOver), { noDecimals: true })}`}
-              </p>
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
-        {/* Sticky Save Bar */}
-        <div className="sticky bottom-16 z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 p-3 shadow-lg backdrop-blur-md sm:p-4 md:bottom-0">
+        {/* Floating Sticky Save Bar */}
+        <div
+          className="fx-dock fx-enter sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl p-3 sm:p-4 md:bottom-4"
+          style={{ animationDelay: '120ms' }}
+        >
           <div className="min-w-0">
             <p className="text-[10px] font-medium tracking-wide text-fg-muted uppercase">
               New Total to Add
             </p>
-            <p className="privacy-amount tabular-nums truncate text-sm font-bold text-fg">
-              {addingSpent + addingReceived > 0
-                ? `+${formatINR(addingSpent + addingReceived, { noDecimals: true })}`
-                : hasAnyEdit
-                  ? 'Editing totals'
-                  : '—'}
-            </p>
+            <div className="truncate text-sm font-bold text-fg">
+              {rollingAddTotal > 0 ? (
+                <AnimatedNumber value={rollingAddTotal} showSign noDecimals />
+              ) : hasAnyEdit ? (
+                <span>Editing totals</span>
+              ) : (
+                <span>—</span>
+              )}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {hasAnyEdit && (
@@ -670,14 +662,10 @@ export function MonthlyEntryPage({
             <button
               type="submit"
               disabled={!hasAnyEdit && !justSaved}
-              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-150 ${
-                hasAnyEdit || justSaved
-                  ? 'cursor-pointer bg-accent text-accent-fg hover:bg-accent-hover active:scale-[0.98]'
-                  : 'cursor-not-allowed border border-border bg-surface-hover text-fg-subtle'
-              }`}
+              className="fx-btn-primary inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-sm"
             >
               <Check className="h-4 w-4" />
-              {justSaved ? 'Saved' : 'Save Changes'}
+              {justSaved ? 'Saved ✓' : 'Save Changes'}
             </button>
           </div>
         </div>

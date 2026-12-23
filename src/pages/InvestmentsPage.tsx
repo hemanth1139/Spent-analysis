@@ -13,15 +13,17 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import type { InvestmentContribution, InvestmentHolding, InvestmentKind } from '../types';
 import { formatDateDisplay, formatINR, formatMonthLabel, getTodayISO } from '../utils/format';
 
 type SortMode = 'value' | 'alpha' | 'recent';
 
 const SORT_LABELS: Record<SortMode, string> = {
-  value: 'Highest value',
+  value: 'Highest',
   alpha: 'A–Z',
-  recent: 'Recently updated',
+  recent: 'Recent',
 };
 
 const SORT_ORDER: SortMode[] = ['value', 'alpha', 'recent'];
@@ -91,11 +93,26 @@ const TABS: Array<{
 
 const ALLOCATION_META: Record<
   InvestmentKind,
-  { label: string; bgClass: string; textClass: string }
+  { label: string; bgClass: string; textClass: string; glowVar: string }
 > = {
-  stock: { label: 'Stocks', bgClass: 'bg-stocks', textClass: 'text-stocks' },
-  mutual_fund: { label: 'Mutual Funds', bgClass: 'bg-mf', textClass: 'text-mf' },
-  lic: { label: 'LIC Paid', bgClass: 'bg-lic', textClass: 'text-lic' },
+  stock: {
+    label: 'Stocks',
+    bgClass: 'bg-stocks',
+    textClass: 'text-stocks',
+    glowVar: 'var(--bar-glow-stocks)',
+  },
+  mutual_fund: {
+    label: 'Mutual Funds',
+    bgClass: 'bg-mf',
+    textClass: 'text-mf',
+    glowVar: 'var(--bar-glow-mf)',
+  },
+  lic: {
+    label: 'LIC Paid',
+    bgClass: 'bg-lic',
+    textClass: 'text-lic',
+    glowVar: 'var(--bar-glow-lic)',
+  },
 };
 
 const FREQUENCY_LABELS: Record<'monthly' | 'quarterly' | 'annual', string> = {
@@ -348,6 +365,7 @@ export function InvestmentsPage({
     if (!Number.isFinite(parsed) || parsed <= 0) return;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(contribDate) ? contribDate : getTodayISO();
     const note = contribNote.trim() || undefined;
+
     if (contribModal.editing) {
       onUpdateContribution(contribModal.holding.id, contribModal.editing.id, parsed, date, note);
     } else {
@@ -394,127 +412,140 @@ export function InvestmentsPage({
   };
 
   return (
-    <div className="animate-view-enter mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-fg">Investments</h2>
-          <p className="mt-0.5 text-xs text-fg-muted">
-            Tracked separately from your monthly spending
-          </p>
-        </div>
+    <div className="fx-enter mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
+      {/* Hero Total Portfolio Card + 3 Asset Summary Cards */}
+      <section className="space-y-3 sm:space-y-4">
+        <SpotlightCard variant="hero" className="p-5 sm:p-6">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold tracking-wider text-hero-fg-muted uppercase">
+                Total Portfolio
+              </p>
+              <p className="mt-1 text-3xl font-extrabold text-hero-fg sm:text-4xl">
+                <AnimatedNumber value={grandTotal} noDecimals className="fx-hero-amount" />
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {addedThisMonth > 0 ? (
+                  <span className="inline-flex items-center rounded-full border border-hero-fg/20 bg-hero-fg/12 px-3 py-1 text-xs font-semibold text-hero-fg backdrop-blur-xs">
+                    +<AnimatedNumber value={addedThisMonth} noDecimals /> this month
+                  </span>
+                ) : (
+                  <span className="text-xs text-hero-fg-muted">
+                    Tracked separately from monthly spending
+                  </span>
+                )}
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] sm:min-h-9"
-        >
-          <Plus className="h-4 w-4" />
-          {currentTabMeta.addLabel}
-        </button>
-      </div>
-
-      {/* Combined Portfolio Header + 3 Summary Cards */}
-      <section className="space-y-3">
-        <div className="card-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4">
-          <div>
-            <p className="text-[11px] font-medium tracking-wide text-fg-muted uppercase">
-              Total Portfolio
-            </p>
-            <p className="privacy-amount tabular-nums mt-0.5 text-2xl font-bold text-fg sm:text-3xl">
-              {formatINR(grandTotal, { noDecimals: true })}
-            </p>
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="fx-btn-primary inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              {currentTabMeta.addLabel}
+            </button>
           </div>
-          {addedThisMonth > 0 && (
-            <span className="privacy-amount tabular-nums inline-flex items-center rounded-full bg-income/12 px-3 py-1 text-xs font-semibold text-income">
-              +{formatINR(addedThisMonth, { noDecimals: true })} added this month
-            </span>
-          )}
-        </div>
+        </SpotlightCard>
 
-        <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-4">
-          <div className="card-surface flex h-full flex-col rounded-xl p-4 sm:p-5">
+        {/* 3 Asset Summary Cards (horizontal snap strip on mobile, 3-col grid on laptop) */}
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0">
+          <SpotlightCard
+            interactive
+            className="flex min-w-[200px] shrink-0 snap-start flex-col p-4 sm:min-w-0 sm:p-5"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
               <TrendingUp className="h-3.5 w-3.5 text-stocks" />
               Stocks
             </div>
-            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
-              {formatINR(stockTotal)}
+            <p className="mt-1.5 text-lg font-bold text-stocks sm:text-xl">
+              <AnimatedNumber value={stockTotal} className="fx-hero-amount" />
             </p>
-          </div>
+          </SpotlightCard>
 
-          <div className="card-surface flex h-full flex-col rounded-xl p-4 sm:p-5">
+          <SpotlightCard
+            interactive
+            className="flex min-w-[200px] shrink-0 snap-start flex-col p-4 sm:min-w-0 sm:p-5"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
               <Layers className="h-3.5 w-3.5 text-mf" />
               Mutual Funds
             </div>
-            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
-              {formatINR(mfTotal)}
+            <p className="mt-1.5 text-lg font-bold text-mf sm:text-xl">
+              <AnimatedNumber value={mfTotal} className="fx-hero-amount" />
             </p>
-          </div>
+          </SpotlightCard>
 
-          <div className="card-surface col-span-2 flex h-full flex-col rounded-xl p-4 sm:col-span-1 sm:p-5">
+          <SpotlightCard
+            interactive
+            className="flex min-w-[200px] shrink-0 snap-start flex-col p-4 sm:min-w-0 sm:p-5"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
               <ShieldCheck className="h-3.5 w-3.5 text-lic" />
-              LIC
+              LIC Paid
             </div>
-            <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-fg sm:text-xl">
-              {formatINR(licTotal)}
+            <p className="mt-1.5 text-lg font-bold text-lic sm:text-xl">
+              <AnimatedNumber value={licTotal} className="fx-hero-amount" />
             </p>
-          </div>
+          </SpotlightCard>
         </div>
       </section>
 
-      {/* Asset Allocation Bar */}
+      {/* Upgraded Asset Allocation Card */}
       {grandTotal > 0 && (
-        <section className="card-surface rounded-xl p-4 sm:p-5">
+        <SpotlightCard className="p-4 sm:p-5">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">Asset allocation</h3>
-            <span className="privacy-amount tabular-nums text-[11px] font-medium text-fg-muted">
-              Total {formatINR(grandTotal, { noDecimals: true })}
+            <span className="text-[11px] font-medium text-fg-muted">
+              Total <AnimatedNumber value={grandTotal} noDecimals />
             </span>
           </div>
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-bg">
+          <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-bg p-0.5">
             {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
               const total = kind === 'stock' ? stockTotal : kind === 'mutual_fund' ? mfTotal : licTotal;
               const pct = grandTotal > 0 ? (total / grandTotal) * 100 : 0;
               if (pct <= 0) return null;
+              const meta = ALLOCATION_META[kind];
               return (
                 <div
                   key={kind}
-                  className={`h-full transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${ALLOCATION_META[kind].bgClass}`}
-                  style={{ width: `${pct}%` }}
-                  title={`${ALLOCATION_META[kind].label}: ${formatINR(total)} (${Math.round(pct)}%)`}
+                  className={`fx-bar-shimmer h-full first:rounded-l-full last:rounded-r-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${meta.bgClass}`}
+                  style={{
+                    width: `${pct}%`,
+                    boxShadow: `0 0 18px ${meta.glowVar}`,
+                  }}
+                  title={`${meta.label}: ${formatINR(total)} (${Math.round(pct)}%)`}
                 />
               );
             })}
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
               const total = kind === 'stock' ? stockTotal : kind === 'mutual_fund' ? mfTotal : licTotal;
               const pct = grandTotal > 0 ? Math.round((total / grandTotal) * 100) : 0;
+              const meta = ALLOCATION_META[kind];
               return (
                 <div
                   key={kind}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-bg/60 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-bg/60 px-3 py-2.5 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${ALLOCATION_META[kind].bgClass}`}
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.bgClass}`}
                     />
                     <span className="truncate font-medium text-fg-muted">
-                      {ALLOCATION_META[kind].label}
+                      {meta.label}
                     </span>
                   </div>
-                  <span className="privacy-amount tabular-nums shrink-0 font-semibold text-fg">
-                    {formatINR(total, { noDecimals: true })}{' '}
-                    <span className="font-normal text-fg-subtle">· {pct}%</span>
+                  <span className="tabular-nums shrink-0 font-semibold text-fg">
+                    <AnimatedNumber value={total} noDecimals />{' '}
+                    <span className="font-normal text-fg-subtle">{pct}%</span>
                   </span>
                 </div>
               );
             })}
           </div>
-        </section>
+        </SpotlightCard>
       )}
 
       {/* Tabs + Sort Pill */}
@@ -532,7 +563,7 @@ export function InvestmentsPage({
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:min-h-9 ${
                   isActive
-                    ? 'bg-accent text-accent-fg'
+                    ? 'bg-accent text-accent-fg shadow-xs'
                     : 'text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
                 }`}
               >
@@ -563,7 +594,7 @@ export function InvestmentsPage({
       </div>
 
       {/* Entries List */}
-      <section className="card-surface rounded-xl p-4 sm:p-6">
+      <SpotlightCard className="p-4 sm:p-6">
         {tabItems.length === 0 ? (
           <p className="py-8 text-center text-xs text-fg-muted">{currentTabMeta.emptyText}</p>
         ) : (
@@ -594,7 +625,7 @@ export function InvestmentsPage({
                       <History className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
                       <span
                         className={`min-w-0 truncate text-xs font-semibold text-fg sm:text-sm ${
-                          item.kind === 'stock' ? 'font-mono tracking-tight' : ''
+                          item.kind === 'stock' ? 'font-mono tracking-[0.02em]' : ''
                         }`}
                       >
                         {item.name}
@@ -624,19 +655,19 @@ export function InvestmentsPage({
 
                     <div className="ml-auto flex shrink-0 items-center gap-1.5">
                       <div className="text-right">
-                        <span className="privacy-amount tabular-nums block text-xs font-bold text-fg sm:text-sm">
-                          {formatINR(item.amount)}
+                        <span className="block text-xs font-bold text-fg sm:text-sm">
+                          <AnimatedNumber value={item.amount} />
                         </span>
                         {hasCurrentValue && (
                           <span
-                            className={`privacy-amount tabular-nums inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                            className={`tabular-nums inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                               pnl >= 0
                                 ? 'bg-income/12 text-income'
                                 : 'bg-expense/12 text-expense'
                             }`}
                           >
+                            <AnimatedNumber value={pnl} showSign noDecimals /> (
                             {pnl >= 0 ? '+' : ''}
-                            {formatINR(pnl, { noDecimals: true })} ({pnl >= 0 ? '+' : ''}
                             {pnlPct.toFixed(1)}%)
                           </span>
                         )}
@@ -673,10 +704,10 @@ export function InvestmentsPage({
                   </div>
 
                   {isExpanded && (
-                    <div className="mb-3 ml-2 space-y-3 rounded-lg border border-border bg-bg p-3 sm:ml-5">
+                    <div className="mb-3 ml-2 space-y-3 rounded-xl border border-border bg-bg/70 p-3 sm:ml-5">
                       {/* LIC Metadata */}
                       {item.kind === 'lic' && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-surface px-2.5 py-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface px-2.5 py-2 text-xs">
                           <div className="flex flex-wrap items-center gap-3">
                             <span className="text-fg-muted">
                               Next Due:{' '}
@@ -704,7 +735,7 @@ export function InvestmentsPage({
                       )}
 
                       {/* Optional Current Value Inline Editor */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-surface px-2.5 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface px-2.5 py-2">
                         <label
                           htmlFor={`cv-${item.id}`}
                           className="text-[11px] font-medium text-fg-muted"
@@ -733,7 +764,7 @@ export function InvestmentsPage({
                                 handleSaveCurrentValue(item, draftVal);
                               }
                             }}
-                            className="input-base tabular-nums h-8 w-36 px-2.5 text-xs font-semibold"
+                            className="fx-input tabular-nums h-8 w-36 px-2.5 text-xs font-semibold"
                           />
                           {draftVal !== '' && (
                             <button
@@ -759,7 +790,7 @@ export function InvestmentsPage({
                           <button
                             type="button"
                             onClick={() => openContribModal(item)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                            className="fx-btn-primary inline-flex min-h-[36px] items-center gap-1 px-2.5 py-1 text-[11px]"
                           >
                             <Plus className="h-3 w-3" />
                             Log contribution
@@ -792,7 +823,7 @@ export function InvestmentsPage({
                           {contribs.map((c) => (
                             <div
                               key={c.id}
-                              className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs transition-colors duration-150 hover:bg-surface-hover/50"
+                              className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-surface px-2.5 py-1.5 text-xs transition-colors duration-150 hover:bg-surface-hover/50"
                             >
                               <div className="min-w-0 flex-1">
                                 <span className="tabular-nums text-fg-muted">
@@ -804,7 +835,10 @@ export function InvestmentsPage({
                                   </span>
                                 )}
                               </div>
-                              <span className="privacy-amount tabular-nums font-semibold text-fg">
+                              <span
+                                data-amount=""
+                                className="privacy-amount tabular-nums font-semibold text-fg"
+                              >
                                 {formatINR(c.amount)}
                               </span>
                               <span className="flex shrink-0 items-center gap-1">
@@ -836,12 +870,12 @@ export function InvestmentsPage({
             })}
           </div>
         )}
-      </section>
+      </SpotlightCard>
 
       {/* Add / Edit Holding Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-[2px]">
-          <div className="card-surface animate-modal w-full max-w-md rounded-xl p-5 shadow-xl">
+          <SpotlightCard className="animate-modal w-full max-w-md p-5 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-fg">
                 {editingItem ? `Edit ${editingItem.name}` : currentTabMeta.addLabel}
@@ -866,7 +900,7 @@ export function InvestmentsPage({
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
+                  className="fx-input min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
@@ -882,7 +916,7 @@ export function InvestmentsPage({
                   min="0"
                   value={formAmount}
                   onChange={(e) => setFormAmount(e.target.value)}
-                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
+                  className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
                 />
               </div>
 
@@ -895,7 +929,7 @@ export function InvestmentsPage({
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
+                  className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
@@ -909,7 +943,7 @@ export function InvestmentsPage({
                       type="date"
                       value={formNextDueDate}
                       onChange={(e) => setFormNextDueDate(e.target.value)}
-                      className="input-base tabular-nums min-h-[44px] w-full px-3 py-2 text-sm"
+                      className="fx-input tabular-nums min-h-[44px] w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -921,7 +955,7 @@ export function InvestmentsPage({
                       onChange={(e) =>
                         setFormFrequency(e.target.value as 'monthly' | 'quarterly' | 'annual')
                       }
-                      className="input-base min-h-[44px] w-full px-3 py-2 text-sm"
+                      className="fx-input min-h-[44px] w-full px-3 py-2 text-sm"
                     >
                       <option value="monthly">Monthly</option>
                       <option value="quarterly">Quarterly</option>
@@ -959,20 +993,20 @@ export function InvestmentsPage({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                  className="fx-btn-primary min-h-[44px] px-5 py-2 text-xs"
                 >
                   {editingItem ? 'Save' : 'Add'}
                 </button>
               </div>
             </form>
-          </div>
+          </SpotlightCard>
         </div>
       )}
 
       {/* Contribution Add/Edit Modal */}
       {contribModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-[2px]">
-          <div className="card-surface animate-modal w-full max-w-sm rounded-xl p-5 shadow-xl">
+          <SpotlightCard className="animate-modal w-full max-w-sm p-5 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-fg">
                 {contribModal.editing ? 'Edit contribution' : 'Log contribution'}
@@ -986,7 +1020,10 @@ export function InvestmentsPage({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="privacy-amount tabular-nums mt-1 truncate text-xs text-fg-muted">
+            <p
+              data-amount=""
+              className="privacy-amount tabular-nums mt-1 truncate text-xs text-fg-muted"
+            >
               {contribModal.holding.name} · current total{' '}
               {formatINR(contribModal.holding.amount)}
             </p>
@@ -1005,7 +1042,7 @@ export function InvestmentsPage({
                   autoFocus
                   value={contribAmount}
                   onChange={(e) => setContribAmount(e.target.value)}
-                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
+                  className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
                 />
               </div>
               <div>
@@ -1017,7 +1054,7 @@ export function InvestmentsPage({
                   required
                   value={contribDate}
                   onChange={(e) => setContribDate(e.target.value)}
-                  className="input-base tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
+                  className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
               <div>
@@ -1029,7 +1066,7 @@ export function InvestmentsPage({
                   placeholder="e.g. Monthly SIP · 12.4 units"
                   value={contribNote}
                   onChange={(e) => setContribNote(e.target.value)}
-                  className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
+                  className="fx-input min-h-[44px] w-full px-3.5 py-2 text-sm"
                 />
               </div>
 
@@ -1043,13 +1080,13 @@ export function InvestmentsPage({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                  className="fx-btn-primary min-h-[44px] px-5 py-2 text-xs"
                 >
                   {contribModal.editing ? 'Save' : 'Add'}
                 </button>
               </div>
             </form>
-          </div>
+          </SpotlightCard>
         </div>
       )}
     </div>

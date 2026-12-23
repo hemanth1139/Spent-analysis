@@ -43,7 +43,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
         return (
           <div
             key={toast.id}
-            className={`card-surface animate-toast pointer-events-auto flex items-start gap-3 rounded-xl p-3.5 shadow-lg ${cfg.classes}`}
+            className={`fx-card animate-toast pointer-events-auto flex items-start gap-3 rounded-xl p-3.5 shadow-lg ${cfg.classes}`}
           >
             <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.iconColor}`} />
             <div className="min-w-0 flex-1">

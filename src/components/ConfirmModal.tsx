@@ -32,7 +32,7 @@ export function ConfirmModal({
       onClick={onCancel}
     >
       <div
-        className="card-surface animate-modal w-full max-w-md rounded-2xl p-6 shadow-xl"
+        className="fx-card animate-modal w-full max-w-md rounded-2xl p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -79,11 +79,11 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none ${
+            className={
               destructive
-                ? 'bg-expense text-accent-fg hover:opacity-90'
-                : 'bg-accent text-accent-fg hover:bg-accent-hover'
-            }`}
+                ? 'rounded-xl bg-expense px-4 py-2 text-sm font-semibold text-accent-fg transition-all duration-150 hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none'
+                : 'fx-btn-primary px-4 py-2 text-sm'
+            }
           >
             {confirmLabel}
           </button>

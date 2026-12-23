@@ -8,7 +8,7 @@ export function AppLogo({ className = 'h-8 w-8 rounded-lg' }: AppLogoProps) {
       viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`bg-accent text-accent-fg ${className}`}
+      className={`fx-btn-primary pointer-events-none select-none ${className}`}
       role="img"
       aria-label="RupeeLog logo"
     >

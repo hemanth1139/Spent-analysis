@@ -114,7 +114,7 @@ export function CommandSearchModal({
       aria-modal="true"
       aria-label="Quick search"
     >
-      <div className="card-surface animate-modal w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl">
+      <div className="fx-card animate-modal w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl">
         <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-fg-subtle" />
           <input

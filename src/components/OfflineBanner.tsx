@@ -34,7 +34,7 @@ export function OfflineBanner({ isOnline, syncError, onRetry }: OfflineBannerPro
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1 rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+          className="fx-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
         >
           <RefreshCw className="h-3 w-3" />
           Retry

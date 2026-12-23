@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -17,6 +18,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import {
+  CategoryIconTile,
+  getCategoryBarClass,
+} from '../components/ui/CategoryIconTile';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { CASHBACK_CATEGORY, INCOME_CATEGORY } from '../data/defaults';
 import type {
   CategoryDef,
@@ -51,49 +58,6 @@ export interface HomePageProps {
 
 const WEALTH_SPEND_CATEGORIES = new Set(['Investments', 'Insurance']);
 
-const CATEGORY_BAR_CLASS: Record<string, string> = {
-  'Food & Dining': 'bg-cat-food',
-  Groceries: 'bg-cat-groceries',
-  'Transportation & Travel': 'bg-cat-transport',
-  'Education & College': 'bg-cat-education',
-  'Entertainment & Subscriptions': 'bg-cat-entertainment',
-  'Mobile & Internet': 'bg-cat-mobile',
-  'Pharmacy & Healthcare': 'bg-expense',
-  'Online Shopping': 'bg-cashback',
-  Investments: 'bg-stocks',
-  'Personal Care': 'bg-lic',
-  'Family & Friends': 'bg-cat-food',
-  'Other Bills': 'bg-fg-subtle',
-  'Service & Account Charges': 'bg-fg-muted',
-  Insurance: 'bg-lic',
-  Miscellaneous: 'bg-fg-subtle',
-  'Cashback Earned': 'bg-cashback',
-  'Pocket Money': 'bg-income',
-  Scholarship: 'bg-mf',
-  Freelancing: 'bg-stocks',
-  'Gifts Received': 'bg-lic',
-  'Other Income': 'bg-income',
-  'Income / Credits': 'bg-income',
-};
-
-const FALLBACK_BAR_CLASSES = [
-  'bg-cat-food',
-  'bg-cat-transport',
-  'bg-cat-education',
-  'bg-cat-entertainment',
-  'bg-cat-mobile',
-  'bg-stocks',
-  'bg-lic',
-  'bg-cashback',
-];
-
-function getCategoryBarClass(categoryName: string, index: number): string {
-  return (
-    CATEGORY_BAR_CLASS[categoryName] ??
-    FALLBACK_BAR_CLASSES[index % FALLBACK_BAR_CLASSES.length]
-  );
-}
-
 function readCssVar(name: string): string {
   if (typeof window === 'undefined') return '';
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -126,7 +90,7 @@ function TrendTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="card-surface rounded-xl px-3.5 py-2.5 text-xs shadow-lg">
+    <div className="fx-card rounded-xl px-3.5 py-2.5 text-xs shadow-lg">
       <p className="mb-1.5 font-semibold text-fg">{label}</p>
       <div className="space-y-1">
         {payload.map((entry) => (
@@ -141,7 +105,10 @@ function TrendTooltip({
               />
               {entry.name}
             </span>
-            <span className="privacy-amount tabular-nums font-semibold text-fg">
+            <span
+              data-amount=""
+              className="privacy-amount tabular-nums font-semibold text-fg"
+            >
               {formatINR(Number(entry.value ?? 0), { noDecimals: true })}
             </span>
           </div>
@@ -250,12 +217,12 @@ export function HomePage({
 
     const maxVal = sorted[0]?.value ?? 0;
 
-    return sorted.map((item, idx) => ({
+    return sorted.map((item) => ({
       name: item.name,
       value: item.value,
       pct: totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0,
       barWidthPct: maxVal > 0 ? Math.max(4, Math.round((item.value / maxVal) * 100)) : 0,
-      barClass: getCategoryBarClass(item.name, idx),
+      barClass: getCategoryBarClass(item.name),
     }));
   }, [monthTxs, countsAsSpend]);
 
@@ -338,11 +305,11 @@ export function HomePage({
   if (transactions.length === 0) {
     return (
       <div className="mx-auto max-w-lg py-12 sm:py-20">
-        <div className="card-surface rounded-xl px-6 py-12 text-center">
+        <SpotlightCard className="fx-enter px-6 py-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface-elevated text-fg">
             <CalendarPlus className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-lg font-semibold text-fg">
+          <h2 className="fx-heading mt-4 text-lg font-semibold text-fg">
             No monthly entries yet
           </h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-fg-muted">
@@ -352,13 +319,13 @@ export function HomePage({
             <button
               type="button"
               onClick={onOpenMonthlyEntry}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-accent px-6 py-2.5 text-sm font-semibold text-accent-fg shadow-xs transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none"
+              className="fx-btn-primary inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-2.5 text-sm"
             >
               <CalendarPlus className="h-4 w-4" />
               Add this month
             </button>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
     );
   }
@@ -383,192 +350,212 @@ export function HomePage({
         )
       : 0;
 
+  const spentVsIncomePct =
+    totalIncome > 0 ? Math.round((totalExpenses / totalIncome) * 100) : null;
+
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4 sm:space-y-6">
-      {/* Centered Month Switcher + Wealth toggle */}
-      <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <div className="hidden sm:block sm:w-44" />
-
-        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-xs">
-          <button
-            type="button"
-            onClick={() => handleStepMonth(-1)}
-            disabled={monthCycle.length <= 1}
-            aria-label="Previous month"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg disabled:opacity-40 motion-reduce:transition-none"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="tabular-nums min-w-[140px] px-2 text-center text-sm font-semibold text-fg">
-            {formatMonthLabel(selectedMonth)}
-          </span>
-          <button
-            type="button"
-            onClick={() => handleStepMonth(1)}
-            disabled={monthCycle.length <= 1}
-            aria-label="Next month"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg disabled:opacity-40 motion-reduce:transition-none"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={includeWealthInSpent}
-            aria-label="Include Investments & LIC in Spent"
-            onClick={onToggleWealthInSpent}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-150 hover:border-border-hover hover:text-fg motion-reduce:transition-none"
-          >
-            <span>Include Invest/LIC</span>
-            <span
-              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${
-                includeWealthInSpent ? 'bg-accent' : 'bg-border'
-              }`}
-            >
-              <span
-                className={`inline-block h-3 w-3 rounded-full transition-transform duration-150 ${
-                  includeWealthInSpent
-                    ? 'translate-x-3.5 bg-accent-fg'
-                    : 'translate-x-0.5 bg-fg-muted'
-                }`}
-              />
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Hero KPI Row: 4 clean cards + Invested link pill/card */}
-      <section className="space-y-3">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div className="card-surface rounded-xl p-4 sm:p-5">
-            <p className="text-xs font-medium text-fg-muted">Income</p>
-            <p
-              key={`income-${selectedMonth}`}
-              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-income sm:text-2xl"
-            >
-              {formatINR(totalIncome, { noDecimals: true })}
-            </p>
-          </div>
-
-          <div className="card-surface rounded-xl p-4 sm:p-5">
-            <p className="text-xs font-medium text-fg-muted">Expenses</p>
-            <p
-              key={`expenses-${selectedMonth}`}
-              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-fg sm:text-2xl"
-            >
-              {formatINR(totalExpenses, { noDecimals: true })}
-            </p>
-          </div>
-
-          <div className="card-surface rounded-xl p-4 sm:p-5">
-            <p className="text-xs font-medium text-fg-muted">Cashback</p>
-            <p
-              key={`cashback-${selectedMonth}`}
-              className="animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight text-cashback sm:text-2xl"
-            >
-              {formatINR(cashback, { noDecimals: true })}
-            </p>
-          </div>
-
-          <div className="card-surface rounded-xl p-4 sm:p-5">
-            <p className="text-xs font-medium text-fg-muted">Balance</p>
-            <p
-              key={`balance-${selectedMonth}`}
-              className={`animate-kpi privacy-amount tabular-nums mt-1.5 text-lg font-bold tracking-tight sm:text-2xl ${
-                availableBalance >= 0 ? 'text-income' : 'text-expense'
-              }`}
-            >
-              {formatINR(Math.abs(availableBalance), { noDecimals: true })}
-              {availableBalance < 0 && (
-                <span className="ml-1 text-[11px] font-semibold">deficit</span>
-              )}
-            </p>
-          </div>
-        </div>
-
-        {/* Compact pill/card linking straight to Total Invested */}
-        <button
-          type="button"
-          onClick={onOpenInvestments}
-          className="card-surface flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors duration-150 hover:border-border-hover motion-reduce:transition-none"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-stocks/15 text-stocks">
-              <TrendingUp className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-fg-muted">Total Invested</p>
-              <p className="privacy-amount tabular-nums text-sm font-bold text-fg sm:text-base">
-                {formatINR(totalInvested, { noDecimals: true })}
-                {licTotal > 0 && (
-                  <span className="ml-2 text-xs font-normal text-fg-muted">
-                    + {formatINR(licTotal, { noDecimals: true })} LIC
-                  </span>
-                )}
-              </p>
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+      {/* Hero Balance / Month Snapshot Card */}
+      <SpotlightCard
+        variant="hero"
+        className="fx-enter p-5 sm:p-7"
+        style={{ animationDelay: '0ms' }}
+      >
+        <div className="relative z-10 flex flex-col gap-5">
+          {/* Top row: Month Stepper + Include Invest/LIC switch */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-hero-fg/20 bg-surface/15 p-1 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => handleStepMonth(-1)}
+                disabled={monthCycle.length <= 1}
+                aria-label="Previous month"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-hero-fg-muted transition-colors duration-150 hover:bg-surface/20 hover:text-hero-fg disabled:opacity-40 motion-reduce:transition-none"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="tabular-nums min-w-[132px] px-2 text-center text-sm font-semibold text-hero-fg">
+                {formatMonthLabel(selectedMonth)}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStepMonth(1)}
+                disabled={monthCycle.length <= 1}
+                aria-label="Next month"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-hero-fg-muted transition-colors duration-150 hover:bg-surface/20 hover:text-hero-fg disabled:opacity-40 motion-reduce:transition-none"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted">
-            Portfolio
-            <ChevronRight className="h-4 w-4 text-fg-subtle" />
-          </span>
-        </button>
-      </section>
 
-      {/* Simple Monthly Budget Bar */}
-      {showBudgetBar && (
-        <section className="card-surface rounded-xl p-4 sm:p-5">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold text-fg">
-              Monthly Budget
-            </span>
-            <span className="tabular-nums text-xs text-fg-muted">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeWealthInSpent}
+              aria-label="Include Investments & LIC in Spent"
+              onClick={onToggleWealthInSpent}
+              className="inline-flex items-center gap-2 rounded-xl border border-hero-fg/20 bg-surface/15 px-3 py-1.5 text-xs font-medium text-hero-fg-muted backdrop-blur-md transition-colors duration-150 hover:border-hero-fg/35 hover:text-hero-fg motion-reduce:transition-none"
+            >
+              <span>Include Invest/LIC</span>
               <span
-                className={`privacy-amount font-semibold ${
-                  isOverBudget ? 'text-expense' : 'text-fg'
+                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                  includeWealthInSpent ? 'bg-accent' : 'bg-hero-fg/25'
                 }`}
               >
-                {formatINR(totalExpenses, { noDecimals: true })}
+                <span
+                  className={`inline-block h-3 w-3 rounded-full transition-transform duration-150 ${
+                    includeWealthInSpent
+                      ? 'translate-x-3.5 bg-accent-fg'
+                      : 'translate-x-0.5 bg-hero-fg'
+                  }`}
+                />
               </span>
-              {' / '}
-              <span className="privacy-amount">
-                {formatINR(monthlyBudget, { noDecimals: true })}
-              </span>{' '}
-              spent ({budgetPct}%)
+            </button>
+          </div>
+
+          {/* Main Hero Balance + Quick Invested Pill */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-medium tracking-wide text-hero-fg-muted uppercase">
+                {availableBalance >= 0 ? 'Net Balance / Savings' : 'Net Deficit'}
+              </p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                <AnimatedNumber
+                  value={Math.abs(availableBalance)}
+                  noDecimals
+                  className="fx-hero-amount text-3xl font-extrabold text-hero-fg sm:text-4xl"
+                />
+                {availableBalance < 0 && (
+                  <span className="rounded-full border border-hero-fg/25 bg-expense/25 px-2.5 py-0.5 text-xs font-semibold text-hero-fg">
+                    deficit
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-2.5 inline-flex items-center gap-2 rounded-full border border-hero-fg/20 bg-surface/15 px-3 py-1 text-xs font-medium text-hero-fg-muted backdrop-blur-md">
+                {spentVsIncomePct !== null ? (
+                  <span className="tabular-nums">
+                    {spentVsIncomePct}% spent vs income
+                  </span>
+                ) : (
+                  <span>No income recorded</span>
+                )}
+              </div>
+            </div>
+
+            {/* Quick link button/pill to Total Invested */}
+            <button
+              type="button"
+              onClick={onOpenInvestments}
+              className="group inline-flex items-center justify-between gap-3 rounded-2xl border border-hero-fg/25 bg-surface/20 px-4 py-3 text-left backdrop-blur-md transition-all duration-150 hover:border-hero-fg/40 hover:bg-surface/30 active:scale-[0.98] motion-reduce:transition-none"
+            >
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-hero-fg/20 bg-surface/25 text-hero-fg">
+                  <TrendingUp className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-medium text-hero-fg-muted">
+                    Total Invested
+                  </p>
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <AnimatedNumber
+                      value={totalInvested}
+                      noDecimals
+                      className="text-sm font-bold text-hero-fg sm:text-base"
+                    />
+                    {licTotal > 0 && (
+                      <span className="text-xs font-normal text-hero-fg-muted">
+                        + <AnimatedNumber value={licTotal} noDecimals /> LIC
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-hero-fg-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-hero-fg" />
+            </button>
+          </div>
+        </div>
+      </SpotlightCard>
+
+      {/* KPI Trio Cards */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <SpotlightCard
+          interactive
+          className="fx-enter p-4 sm:p-5"
+          style={{ animationDelay: '40ms' }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">Income</p>
+              <p className="mt-1.5">
+                <AnimatedNumber
+                  value={totalIncome}
+                  noDecimals
+                  className="fx-hero-amount text-xl font-bold text-income sm:text-2xl"
+                />
+              </p>
+            </div>
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-income/30 bg-income/15 text-income">
+              <ArrowDownLeft className="h-4 w-4" />
             </span>
           </div>
+        </SpotlightCard>
 
-          <div className="relative h-2.5 w-full overflow-visible rounded-full bg-surface-elevated">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                isOverBudget
-                  ? 'bg-expense'
-                  : budgetPct >= 85
-                    ? 'bg-cashback'
-                    : 'bg-income'
-              }`}
-              style={{ width: `${budgetPct}%` }}
-            />
-            {/* Pace tick mark showing where today sits in the month */}
-            <div
-              title={`Day ${new Date().getDate()} of ${getDaysInMonth(selectedMonth)} (${pacePct}%)`}
-              className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-fg/70"
-              style={{ left: `${pacePct}%` }}
-            />
+        <SpotlightCard
+          interactive
+          className="fx-enter p-4 sm:p-5"
+          style={{ animationDelay: '80ms' }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">Expenses</p>
+              <p className="mt-1.5">
+                <AnimatedNumber
+                  value={totalExpenses}
+                  noDecimals
+                  className="fx-hero-amount text-xl font-bold text-expense sm:text-2xl"
+                />
+              </p>
+            </div>
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-expense/30 bg-expense/15 text-expense">
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
           </div>
-        </section>
-      )}
+        </SpotlightCard>
 
-      {/* Side-by-side on laptop, stacked on mobile: Category Breakdown + 6-Month Trend */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
-        {/* Ranked Horizontal Category Breakdown */}
-        <section className="card-surface rounded-xl p-4 sm:p-6">
+        <SpotlightCard
+          interactive
+          className="fx-enter p-4 sm:p-5"
+          style={{ animationDelay: '120ms' }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">Cashback</p>
+              <p className="mt-1.5">
+                <AnimatedNumber
+                  value={cashback}
+                  noDecimals
+                  className="fx-hero-amount text-xl font-bold text-cashback sm:text-2xl"
+                />
+              </p>
+            </div>
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cashback/30 bg-cashback/15 text-cashback">
+              <Sparkles className="h-4 w-4" />
+            </span>
+          </div>
+        </SpotlightCard>
+      </section>
+
+      {/* Bento Row: Top Spending Categories + 6-Month Spent vs. Invested & Budget Pace */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+        {/* Top Spending Categories */}
+        <SpotlightCard
+          className="fx-enter p-5 sm:p-6"
+          style={{ animationDelay: '160ms' }}
+        >
           <div className="mb-4 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg">
-              Category Breakdown
+            <h2 className="fx-heading text-sm font-semibold text-fg">
+              Top Spending Categories
             </h2>
             <span className="tabular-nums text-[11px] text-fg-muted">
               {formatMonthLabel(selectedMonth)}
@@ -580,100 +567,154 @@ export function HomePage({
               No spending recorded for this selection.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {categoryBreakdown.map((item) => (
-                <div key={item.name} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-medium text-fg">
-                      {item.name}
-                    </span>
-                    <span className="tabular-nums shrink-0 text-fg-muted">
-                      <span className="privacy-amount font-semibold text-fg">
-                        {formatINR(item.value, { noDecimals: true })}
-                      </span>{' '}
-                      <span>({item.pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${item.barClass}`}
-                      style={{ width: `${item.barWidthPct}%` }}
-                    />
+                <div key={item.name} className="flex items-center gap-3">
+                  <CategoryIconTile category={item.name} size="sm" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-medium text-fg">
+                        {item.name}
+                      </span>
+                      <span className="tabular-nums shrink-0 text-fg-muted">
+                        <AnimatedNumber
+                          value={item.value}
+                          noDecimals
+                          className="font-semibold text-fg"
+                        />{' '}
+                        <span>({item.pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                      <div
+                        className={`fx-bar-shimmer h-full rounded-full transition-all duration-300 ${item.barClass}`}
+                        style={{ width: `${item.barWidthPct}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </section>
+        </SpotlightCard>
 
-        {/* 6-Month Trend Bar Chart: Spent vs Invested */}
-        <section className="card-surface rounded-xl p-4 sm:p-6">
-          <div className="mb-4 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg">
-              6-Month Trend
-            </h2>
-            <span className="text-[11px] text-fg-muted">
-              Spent vs Invested
-            </span>
+        {/* 6-Month Spent vs. Invested + Budget Pace Bar */}
+        <SpotlightCard
+          className="fx-enter flex flex-col justify-between gap-5 p-5 sm:p-6"
+          style={{ animationDelay: '200ms' }}
+        >
+          <div>
+            <div className="mb-4 flex items-baseline justify-between gap-2">
+              <h2 className="fx-heading text-sm font-semibold text-fg">
+                6-Month Spent vs. Invested
+              </h2>
+              <span className="text-[11px] text-fg-muted">
+                Monthly comparison
+              </span>
+            </div>
+
+            {sixMonthTrend.length === 0 ? (
+              <div className="flex h-[240px] items-center justify-center text-center">
+                <p className="text-xs font-medium text-fg-muted">
+                  Add entries to see 6-month trends
+                </p>
+              </div>
+            ) : (
+              <div className="h-[250px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={sixMonthTrend}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke={chartColors.grid}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11, fill: chartColors.axisTick }}
+                      axisLine={{ stroke: chartColors.grid }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(v: number) => formatINRShort(v)}
+                      tick={{ fontSize: 11, fill: chartColors.axisTick }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<TrendTooltip />} />
+                    <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                    <Bar
+                      dataKey="spent"
+                      name="Spent"
+                      fill={chartColors.spent}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
+                    />
+                    <Bar
+                      dataKey="invested"
+                      name="Invested"
+                      fill={chartColors.invested}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
 
-          {sixMonthTrend.length === 0 ? (
-            <div className="flex h-[240px] items-center justify-center text-center">
-              <p className="text-xs font-medium text-fg-muted">
-                Add entries to see 6-month trends
-              </p>
-            </div>
-          ) : (
-            <div className="h-[260px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={sixMonthTrend}
-                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={chartColors.grid}
+          {showBudgetBar && (
+            <div className="border-t border-border pt-4">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-fg">
+                  Budget Pace
+                </span>
+                <span className="tabular-nums text-xs text-fg-muted">
+                  <AnimatedNumber
+                    value={totalExpenses}
+                    noDecimals
+                    className={`font-semibold ${
+                      isOverBudget ? 'text-expense' : 'text-fg'
+                    }`}
                   />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: chartColors.axisTick }}
-                    axisLine={{ stroke: chartColors.grid }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => formatINRShort(v)}
-                    tick={{ fontSize: 11, fill: chartColors.axisTick }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<TrendTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                  <Bar
-                    dataKey="spent"
-                    name="Spent"
-                    fill={chartColors.spent}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={24}
-                  />
-                  <Bar
-                    dataKey="invested"
-                    name="Invested"
-                    fill={chartColors.invested}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={24}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+                  {' / '}
+                  <AnimatedNumber value={monthlyBudget} noDecimals /> spent (
+                  {budgetPct}%)
+                </span>
+              </div>
+
+              <div className="relative h-2.5 w-full overflow-visible rounded-full bg-surface-elevated">
+                <div
+                  className={`fx-bar-shimmer h-full rounded-full transition-all duration-300 ${
+                    isOverBudget
+                      ? 'bg-expense'
+                      : budgetPct >= 85
+                        ? 'bg-cashback'
+                        : 'bg-income'
+                  }`}
+                  style={{ width: `${budgetPct}%` }}
+                />
+                {/* Pace tick mark showing where today sits in the month */}
+                <div
+                  title={`Day ${new Date().getDate()} of ${getDaysInMonth(selectedMonth)} (${pacePct}%)`}
+                  className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-fg/70"
+                  style={{ left: `${pacePct}%` }}
+                />
+              </div>
             </div>
           )}
-        </section>
+        </SpotlightCard>
       </div>
 
-      {/* Recent Activity (Last 5 Entries) */}
-      <section className="card-surface rounded-xl p-4 sm:p-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-fg">Recent Activity</h2>
+      {/* Recent Activity Preview (Last 5 Entries) */}
+      <SpotlightCard
+        className="fx-enter p-5 sm:p-6"
+        style={{ animationDelay: '240ms' }}
+      >
+        <div className="mb-3.5 flex items-center justify-between gap-2">
+          <h2 className="fx-heading text-sm font-semibold text-fg">Recent Activity</h2>
           <button
             type="button"
             onClick={() => onNavigate?.('transactions')}
@@ -684,7 +725,7 @@ export function HomePage({
         </div>
 
         <div className="divide-y divide-border">
-          {recentActivity.map((tx, idx) => {
+          {recentActivity.map((tx) => {
             const isIncome = tx.type === 'CR';
             return (
               <div
@@ -692,50 +733,30 @@ export function HomePage({
                 className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-elevated ${
-                      isIncome ? 'text-income' : 'text-fg-muted'
-                    }`}
-                  >
-                    {isIncome ? (
-                      <ArrowDownLeft className="h-3.5 w-3.5" />
-                    ) : (
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    )}
-                  </span>
+                  <CategoryIconTile category={tx.category} size="sm" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${getCategoryBarClass(
-                          tx.category,
-                          idx
-                        )}`}
-                      />
-                      <p className="truncate text-xs font-semibold text-fg sm:text-sm">
-                        {tx.description?.trim() || tx.category}
-                      </p>
-                    </div>
+                    <p className="truncate text-xs font-semibold text-fg sm:text-sm">
+                      {tx.description?.trim() || tx.category}
+                    </p>
                     <p className="tabular-nums mt-0.5 text-[11px] text-fg-muted">
                       {tx.category} · {formatDateDisplay(tx.date)}
                     </p>
                   </div>
                 </div>
 
-                <span
-                  className={`privacy-amount tabular-nums shrink-0 text-xs font-semibold sm:text-sm ${
+                <AnimatedNumber
+                  value={isIncome ? tx.amount : -tx.amount}
+                  showSign
+                  noDecimals
+                  className={`shrink-0 text-xs font-semibold sm:text-sm ${
                     isIncome ? 'text-income' : 'text-fg'
                   }`}
-                >
-                  {formatINR(isIncome ? tx.amount : -tx.amount, {
-                    showSign: true,
-                    noDecimals: true,
-                  })}
-                </span>
+                />
               </div>
             );
           })}
         </div>
-      </section>
+      </SpotlightCard>
     </div>
   );
 }

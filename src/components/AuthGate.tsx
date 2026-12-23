@@ -18,8 +18,8 @@ export function AuthGate({ isOnline, onAuthenticated }: AuthGateProps) {
 
   if (!isNeonConfigured) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
-        <div className="card-surface w-full max-w-md rounded-2xl p-6">
+      <div className="flex min-h-screen items-center justify-center p-4 text-fg">
+        <div className="fx-card w-full max-w-md rounded-2xl p-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-elevated text-fg">
             <ShieldCheck className="h-5 w-5" />
           </div>
@@ -83,8 +83,8 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
-      <div className="card-surface w-full max-w-sm rounded-2xl p-6">
+    <div className="flex min-h-screen items-center justify-center p-4 text-fg">
+      <div className="fx-card w-full max-w-sm rounded-2xl p-6">
         <div className="flex items-center gap-3">
           <AppLogo className="h-10 w-10 shrink-0 rounded-xl" />
           <div>
@@ -146,7 +146,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="input-base w-full px-3 py-2.5 text-base sm:text-sm"
+                className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
           )}
@@ -162,7 +162,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="input-base w-full px-3 py-2.5 text-base sm:text-sm"
+              className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
             />
           </div>
 
@@ -178,7 +178,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="input-base w-full px-3 py-2.5 text-base sm:text-sm"
+              className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
             />
           </div>
 
@@ -191,7 +191,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
           <button
             type="submit"
             disabled={busy || !isOnline}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50 motion-reduce:transition-none"
+            className="fx-btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-sm"
           >
             {mode === 'signin' ? (
               <>

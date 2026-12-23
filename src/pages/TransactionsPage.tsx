@@ -10,6 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import { CategoryIconTile } from '../components/ui/CategoryIconTile';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import {
   CASHBACK_CATEGORY,
   getCategoryDirection,
@@ -33,35 +36,6 @@ interface TransactionsPageProps {
 
 type FormMode = 'DR' | 'CR' | 'CASHBACK';
 type FilterKind = 'ALL' | 'DR' | 'CR' | 'CASHBACK';
-
-const CATEGORY_DOT_CLASS: Record<string, string> = {
-  'Food & Dining': 'bg-cat-food',
-  Groceries: 'bg-cat-groceries',
-  'Transportation & Travel': 'bg-cat-transport',
-  'Education & College': 'bg-cat-education',
-  'Entertainment & Subscriptions': 'bg-cat-entertainment',
-  'Mobile & Internet': 'bg-cat-mobile',
-  'Pharmacy & Healthcare': 'bg-expense',
-  'Online Shopping': 'bg-cashback',
-  Investments: 'bg-stocks',
-  'Personal Care': 'bg-lic',
-  'Family & Friends': 'bg-cat-food',
-  'Other Bills': 'bg-fg-subtle',
-  'Service & Account Charges': 'bg-fg-muted',
-  Insurance: 'bg-lic',
-  Miscellaneous: 'bg-fg-subtle',
-  'Cashback Earned': 'bg-cashback',
-  'Pocket Money': 'bg-income',
-  Scholarship: 'bg-mf',
-  Freelancing: 'bg-stocks',
-  'Gifts Received': 'bg-lic',
-  'Other Income': 'bg-income',
-  'Income / Credits': 'bg-income',
-};
-
-function getCategoryDotClass(categoryName: string): string {
-  return CATEGORY_DOT_CLASS[categoryName] ?? 'bg-fg-subtle';
-}
 
 const FORM_MODE_META: Record<
   FormMode,
@@ -347,7 +321,7 @@ export function TransactionsPage({
   const renderFormContent = (isMobileSheet: boolean) => (
     <>
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-fg">
+        <h2 className="fx-heading text-sm font-semibold text-fg">
           {editingId ? 'Edit transaction' : 'Add transaction'}
         </h2>
         <div className="flex items-center gap-1.5">
@@ -376,17 +350,17 @@ export function TransactionsPage({
 
       <form onSubmit={handleSubmit} className="space-y-3">
         {/* 3-option Type toggle: Expense | Income | Cashback */}
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-bg p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-bg/80 p-1">
           {(['DR', 'CR', 'CASHBACK'] as FormMode[]).map((mode) => {
             const meta = FORM_MODE_META[mode];
             const Icon = meta.icon;
             const active = formMode === mode;
             const activeClass =
               mode === 'CR'
-                ? 'border-income/30 bg-income/12 text-income'
+                ? 'border-income/40 bg-income/15 text-income shadow-sm'
                 : mode === 'CASHBACK'
-                  ? 'border-cashback/30 bg-cashback/12 text-cashback'
-                  : 'border-expense/30 bg-expense/12 text-expense';
+                  ? 'border-cashback/40 bg-cashback/15 text-cashback shadow-sm'
+                  : 'border-expense/40 bg-expense/15 text-expense shadow-sm';
             return (
               <button
                 key={mode}
@@ -422,7 +396,7 @@ export function TransactionsPage({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="input-base tabular-nums min-h-[44px] w-full px-3 py-2 text-sm"
+              className="fx-input tabular-nums min-h-[44px] w-full px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -439,7 +413,7 @@ export function TransactionsPage({
               placeholder="0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="input-base tabular-nums min-h-[44px] w-full px-3 py-2 text-right text-sm font-semibold"
+              className="fx-input tabular-nums min-h-[44px] w-full px-3 py-2 text-right text-sm font-semibold"
             />
           </div>
         </div>
@@ -449,8 +423,8 @@ export function TransactionsPage({
             <label className="mb-1.5 block text-xs font-medium text-fg-muted">
               Category
             </label>
-            <div className="flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-bg px-3.5 py-2 text-sm text-fg">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-cashback" />
+            <div className="fx-input flex min-h-[44px] items-center gap-2.5 px-3 py-2 text-sm text-fg">
+              <CategoryIconTile category={CASHBACK_CATEGORY} size="sm" />
               <span className="font-medium">{CASHBACK_CATEGORY}</span>
             </div>
           </div>
@@ -463,7 +437,7 @@ export function TransactionsPage({
               required
               value={effectiveCategory}
               onChange={(e) => setCategory(e.target.value)}
-              className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
+              className="fx-input min-h-[44px] w-full px-3.5 py-2 text-sm"
             >
               {typeCategories.map((c) => (
                 <option key={c.id} value={c.name}>
@@ -477,9 +451,7 @@ export function TransactionsPage({
         <div>
           <label className="mb-1.5 block text-xs font-medium text-fg-muted">
             Description{' '}
-            <span className="font-normal text-fg-subtle">
-              (optional)
-            </span>
+            <span className="font-normal text-fg-subtle">(optional)</span>
           </label>
           <input
             type="text"
@@ -487,7 +459,7 @@ export function TransactionsPage({
             placeholder="e.g. Swiggy order, salary credit, Amazon"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="input-base min-h-[44px] w-full px-3.5 py-2 text-sm"
+            className="fx-input min-h-[44px] w-full px-3.5 py-2 text-sm"
           />
 
           {quickDescriptions.length > 0 && (
@@ -497,7 +469,7 @@ export function TransactionsPage({
                   key={desc}
                   type="button"
                   onClick={() => setDescription(desc)}
-                  className="inline-flex min-h-[28px] max-w-[160px] items-center truncate rounded-full border border-border bg-bg px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg"
+                  className="inline-flex min-h-[28px] max-w-[160px] items-center truncate rounded-full border border-border bg-bg/80 px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg"
                 >
                   {desc}
                 </button>
@@ -509,7 +481,7 @@ export function TransactionsPage({
         <div className="flex items-center gap-2 pt-1">
           <button
             type="submit"
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+            className="fx-btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 px-5 py-2.5 text-sm"
           >
             {editingId ? (
               <Pencil className="h-4 w-4" />
@@ -539,39 +511,42 @@ export function TransactionsPage({
   );
 
   return (
-    <div className="animate-view-enter mx-auto w-full max-w-5xl space-y-4 px-4 sm:space-y-6 sm:px-6">
-      {/* Summary strip */}
+    <div className="fx-enter mx-auto w-full max-w-5xl space-y-4 px-4 sm:space-y-6 sm:px-6">
+      {/* KPI Strip: 4 Bento SpotlightCards */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <div className="card-surface rounded-xl p-4">
-          <p className="text-xs font-medium tracking-wide text-fg-muted uppercase">
+        <SpotlightCard interactive className="p-4">
+          <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
             Income
           </p>
-          <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-income sm:text-2xl">
-            {formatINR(totals.income, { noDecimals: true })}
+          <p className="mt-1.5 text-lg font-bold text-income sm:text-2xl">
+            <AnimatedNumber value={totals.income} noDecimals className="fx-hero-amount" />
           </p>
-        </div>
-        <div className="card-surface rounded-xl p-4">
-          <p className="text-xs font-medium tracking-wide text-fg-muted uppercase">
+        </SpotlightCard>
+
+        <SpotlightCard interactive className="p-4">
+          <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
             Expenses
           </p>
-          <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-expense sm:text-2xl">
-            {formatINR(totals.expense, { noDecimals: true })}
+          <p className="mt-1.5 text-lg font-bold text-expense sm:text-2xl">
+            <AnimatedNumber value={totals.expense} noDecimals className="fx-hero-amount" />
           </p>
-        </div>
-        <div className="card-surface rounded-xl p-4">
-          <p className="text-xs font-medium tracking-wide text-fg-muted uppercase">
+        </SpotlightCard>
+
+        <SpotlightCard interactive className="p-4">
+          <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
             Cashback
           </p>
-          <p className="privacy-amount tabular-nums mt-1.5 text-lg font-bold text-cashback sm:text-2xl">
-            {formatINR(totals.cashback, { noDecimals: true })}
+          <p className="mt-1.5 text-lg font-bold text-cashback sm:text-2xl">
+            <AnimatedNumber value={totals.cashback} noDecimals className="fx-hero-amount" />
           </p>
-        </div>
-        <div className="card-surface rounded-xl p-4">
-          <p className="text-xs font-medium tracking-wide text-fg-muted uppercase">
+        </SpotlightCard>
+
+        <SpotlightCard interactive className="p-4">
+          <p className="text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
             Balance
           </p>
           <p
-            className={`privacy-amount tabular-nums mt-1.5 text-lg font-bold sm:text-2xl ${
+            className={`mt-1.5 text-lg font-bold sm:text-2xl ${
               totals.balance > 0
                 ? 'text-income'
                 : totals.balance < 0
@@ -579,25 +554,23 @@ export function TransactionsPage({
                   : 'text-fg'
             }`}
           >
-            {formatINR(Math.abs(totals.balance), { noDecimals: true })}
+            <AnimatedNumber value={Math.abs(totals.balance)} noDecimals className="fx-hero-amount" />
             {totals.balance < 0 && ' over'}
           </p>
-        </div>
+        </SpotlightCard>
       </section>
 
       {/* Main 2-column split on laptop (lg+); list-first on mobile */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Sticky Left Sidebar Form (Laptop only) */}
-        <aside className="hidden lg:block lg:w-[360px] lg:shrink-0 lg:sticky lg:top-20">
-          <section className="card-surface rounded-xl p-5">
-            {renderFormContent(false)}
-          </section>
+        <aside className="hidden lg:sticky lg:top-20 lg:block lg:w-[360px] lg:shrink-0">
+          <SpotlightCard className="p-5">{renderFormContent(false)}</SpotlightCard>
         </aside>
 
         {/* Right Column: Search, Filter & Date-Grouped Feed */}
-        <section className="card-surface min-w-0 flex-1 rounded-xl p-4 sm:p-6">
+        <SpotlightCard className="min-w-0 flex-1 p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg">
+            <h2 className="fx-heading text-sm font-semibold text-fg">
               Entries
               <span className="tabular-nums ml-2 text-[11px] font-medium text-fg-muted">
                 {hasActiveFilter
@@ -628,14 +601,14 @@ export function TransactionsPage({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Swiggy, Amazon, etc."
                     aria-label="Search transactions"
-                    className="input-base min-h-[40px] w-full py-1.5 pr-3 pl-9 text-xs sm:text-sm"
+                    className="fx-input min-h-[40px] w-full py-1.5 pr-3 pl-9 text-xs sm:text-sm"
                   />
                 </div>
                 <select
                   value={filterCategory}
                   onChange={(e) => setFilterCategory(e.target.value)}
                   aria-label="Filter by category"
-                  className="input-base min-h-[40px] px-3 py-1.5 text-xs sm:w-44 sm:text-sm"
+                  className="fx-input min-h-[40px] px-3 py-1.5 text-xs sm:w-44 sm:text-sm"
                 >
                   <option value="ALL">All categories</option>
                   {usedCategories.map((cat) => (
@@ -656,8 +629,8 @@ export function TransactionsPage({
                       onClick={() => setFilterKind(pill.id)}
                       className={`min-h-[32px] rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                         active
-                          ? 'bg-accent text-accent-fg'
-                          : 'border border-border bg-bg text-fg-muted hover:bg-surface-hover hover:text-fg'
+                          ? 'bg-accent text-accent-fg shadow-xs'
+                          : 'border border-border bg-bg/80 text-fg-muted hover:bg-surface-hover hover:text-fg'
                       }`}
                     >
                       {pill.label}
@@ -680,7 +653,7 @@ export function TransactionsPage({
               <button
                 type="button"
                 onClick={handleFirstTransactionCTA}
-                className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                className="fx-btn-primary mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 text-sm"
               >
                 <Plus className="h-4 w-4" />
                 Log your first transaction
@@ -708,6 +681,7 @@ export function TransactionsPage({
                       {formatDayHeader(isoDate, todayISO, yesterdayISO)}
                     </p>
                     <p
+                      data-amount=""
                       className={`privacy-amount tabular-nums text-[11px] font-semibold ${
                         group.net > 0
                           ? 'text-income'
@@ -734,20 +708,21 @@ export function TransactionsPage({
                               startEdit(tx, true);
                             }
                           }}
-                          className="group flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-surface-hover/60 sm:cursor-default"
+                          className="group flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-surface-hover/60 sm:cursor-default"
                         >
-                          <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${getCategoryDotClass(tx.category)}`}
-                          />
+                          <CategoryIconTile category={tx.category} size="sm" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-xs font-semibold text-fg sm:text-sm">
                               {tx.description || tx.category}
                             </p>
                             <p className="tabular-nums truncate text-[11px] text-fg-muted">
-                              {tx.description ? tx.category : formatDateDisplay(tx.date)}
+                              {tx.description
+                                ? tx.category
+                                : formatDateDisplay(tx.date)}
                             </p>
                           </div>
                           <span
+                            data-amount=""
                             className={`privacy-amount tabular-nums shrink-0 text-xs font-bold sm:text-sm ${
                               isCashback
                                 ? 'text-cashback'
@@ -791,17 +766,17 @@ export function TransactionsPage({
               ))}
             </div>
           )}
-        </section>
+        </SpotlightCard>
       </div>
 
-      {/* Mobile Floating + Add Button */}
+      {/* Mobile Floating + Add Button (positioned left to stay clear of ThemeLabDock on bottom-right) */}
       <button
         type="button"
         onClick={() => {
           resetForm();
           setIsSheetOpen(true);
         }}
-        className="fixed right-4 bottom-20 z-30 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-fg shadow-lg transition-transform hover:bg-accent-hover active:scale-95 lg:hidden"
+        className="fx-btn-primary fixed bottom-24 left-4 z-30 inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 py-3 text-sm lg:hidden"
       >
         <Plus className="h-4 w-4" />
         Add
@@ -828,19 +803,22 @@ export function TransactionsPage({
 
       {/* Local 4s Undo Delete Toast (when onToastUndo is not provided) */}
       {undoTx && (
-        <div className="animate-toast fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated px-4 py-3 shadow-xl lg:bottom-6">
+        <div className="animate-toast fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated px-4 py-3 shadow-xl lg:bottom-6">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-fg">
               Deleted {undoTx.description || undoTx.category}
             </p>
-            <p className="privacy-amount tabular-nums text-[11px] text-fg-muted">
+            <p
+              data-amount=""
+              className="privacy-amount tabular-nums text-[11px] text-fg-muted"
+            >
               {formatINR(undoTx.amount, { noDecimals: true })}
             </p>
           </div>
           <button
             type="button"
             onClick={handleUndoDelete}
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            className="fx-btn-primary inline-flex min-h-[36px] shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Undo
