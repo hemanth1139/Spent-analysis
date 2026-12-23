@@ -2,7 +2,6 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_INVESTMENTS,
   DEFAULT_SETTINGS,
-  UNCATEGORIZED_CATEGORY,
   ensureCategoryStructure,
 } from '../data/defaults';
 import type {
@@ -78,23 +77,8 @@ export function saveTransactions(transactions: Transaction[]): void {
 
 export function loadCategories(): CategoryDef[] {
   const data = safeRead<CategoryDef[] | null>(KEYS.CATEGORIES, null);
-  let result: CategoryDef[];
-  if (!Array.isArray(data) || data.length === 0) {
-    result = DEFAULT_CATEGORIES;
-  } else {
-    const hasUncategorized = data.some((c) => c.name === UNCATEGORIZED_CATEGORY);
-    result = hasUncategorized
-      ? data
-      : [
-          ...data,
-          {
-            id: 'cat-uncategorized',
-            name: UNCATEGORIZED_CATEGORY,
-            color: '#8f8574',
-            isSystem: true,
-          },
-        ];
-  }
+  const result =
+    !Array.isArray(data) || data.length === 0 ? DEFAULT_CATEGORIES : data;
   const migrated = ensureCategoryStructure(result);
   if (JSON.stringify(migrated) !== JSON.stringify(result)) {
     safeWrite(KEYS.CATEGORIES, migrated);

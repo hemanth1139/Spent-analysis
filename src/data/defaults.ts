@@ -61,7 +61,7 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
   EXP('cat-exp-family', 'Family & Friends', '#e7c86a'),
   EXP('cat-exp-bills', 'Other Bills', '#8f8574'),
   EXP('cat-exp-charges', 'Service & Account Charges', '#b59a5f'),
-  EXP('cat-exp-insurance', 'Insurance', '#6b5d3f'),
+  EXP('cat-exp-insurance', 'LIC', '#6b5d3f'),
   EXP('cat-exp-misc', 'Miscellaneous', '#3f3a30'),
   // Income categories
   INC('cat-inc-cashback', CASHBACK_CATEGORY, '#3e7c4f'),
@@ -70,14 +70,6 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
   INC('cat-inc-freelance', 'Freelancing', '#2f5d4a'),
   INC('cat-inc-gifts', 'Gifts Received', '#6b8f71'),
   INC('cat-inc-other', 'Other Income', '#5c6b58'),
-  // System fallback
-  {
-    id: 'cat-other',
-    name: UNCATEGORIZED_CATEGORY,
-    color: '#8f8574',
-    isSystem: true,
-    direction: 'DR',
-  },
 ];
 
 const INCOME_CATEGORY_NAMES = new Set([
@@ -106,6 +98,14 @@ const LEGACY_DEFAULT_IDS = new Set([
   'cat-investments',
   'cat-income',
   'cat-uncategorized',
+  'cat-other',
+]);
+
+const REMOVED_CATEGORY_NAMES = new Set([
+  'other / uncategorized',
+  'atm / cash withdrawal',
+  'atm cash withdrawal',
+  'atm / cash',
 ]);
 
 /** DR for expenses, CR for income categories (explicit direction wins, else name match). */
@@ -144,7 +144,11 @@ export function ensureCategoryStructure(stored: CategoryDef[]): CategoryDef[] {
   });
 
   const extras = stored.filter(
-    (c) => !matchedStoredIds.has(c.id) && !LEGACY_DEFAULT_IDS.has(c.id)
+    (c) =>
+      !matchedStoredIds.has(c.id) &&
+      !LEGACY_DEFAULT_IDS.has(c.id) &&
+      !REMOVED_CATEGORY_NAMES.has(c.name.trim().toLowerCase()) &&
+      c.name.trim().toLowerCase() !== 'insurance'
   );
 
   return [...merged, ...extras];
@@ -196,11 +200,5 @@ export const DEFAULT_INVESTMENTS: InvestmentHolding[] = [
     name: 'HDFC Liquid Fund - Direct Plan',
     kind: 'mutual_fund',
     amount: 1000.0,
-  },
-  {
-    id: 'lic-policy',
-    name: 'LIC Policy',
-    kind: 'lic',
-    amount: 21232.0,
   },
 ];

@@ -1,7 +1,7 @@
 import { Edit3, MoreVertical, Plus, Trash2, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { InvestmentHolding, InvestmentKind } from '../types';
-import { formatDateDisplay, formatINR, getTodayISO } from '../utils/format';
+import { formatINR, getTodayISO } from '../utils/format';
 
 interface InvestmentsPageProps {
   investments: InvestmentHolding[];
@@ -32,20 +32,20 @@ interface InvestmentsPageProps {
   onSaveHolding?: (holding: InvestmentHolding) => void;
 }
 
-const KIND_LABELS: Record<InvestmentKind, string> = {
+type ActiveInvestmentKind = 'stock' | 'mutual_fund';
+
+const KIND_LABELS: Record<ActiveInvestmentKind, string> = {
   stock: 'Stock',
   mutual_fund: 'Mutual fund',
-  lic: 'LIC',
 };
 
 const ALLOCATION_ROWS: Array<{
-  kind: InvestmentKind;
+  kind: ActiveInvestmentKind;
   label: string;
   barOpacityClass: string;
 }> = [
   { kind: 'stock', label: 'Stocks', barOpacityClass: 'opacity-100' },
   { kind: 'mutual_fund', label: 'Mutual funds', barOpacityClass: 'opacity-75' },
-  { kind: 'lic', label: 'LIC', barOpacityClass: 'opacity-50' },
 ];
 
 function getItemAddedThisMonth(item: InvestmentHolding, currentMonthKey: string): number {
@@ -74,9 +74,8 @@ export function InvestmentsPage({
   onDeleteInvestment,
   onAddContribution,
   onSyncToMonth,
-  onSaveHolding,
 }: InvestmentsPageProps) {
-  const [activeKind, setActiveKind] = useState<InvestmentKind>('stock');
+  const [activeKind, setActiveKind] = useState<ActiveInvestmentKind>('stock');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'new' | 'existing'>('new');
@@ -84,11 +83,9 @@ export function InvestmentsPage({
 
   const [selectedHoldingId, setSelectedHoldingId] = useState('');
   const [formName, setFormName] = useState('');
-  const [formKind, setFormKind] = useState<InvestmentKind>('stock');
+  const [formKind, setFormKind] = useState<ActiveInvestmentKind>('stock');
   const [formAmount, setFormAmount] = useState('');
   const [formDate, setFormDate] = useState(getTodayISO());
-  const [formNextDueDate, setFormNextDueDate] = useState('');
-  const [formFrequency, setFormFrequency] = useState<'monthly' | 'quarterly' | 'annual'>('annual');
 
   const todayISO = getTodayISO();
   const currentMonthKey = todayISO.slice(0, 7);
@@ -96,7 +93,6 @@ export function InvestmentsPage({
   const {
     stockTotal,
     mfTotal,
-    licTotal,
     grandTotal,
     addedThisMonth,
     monthAddedById,
@@ -106,23 +102,21 @@ export function InvestmentsPage({
   } = useMemo(() => {
     let stocks = 0;
     let mf = 0;
-    let lic = 0;
     let stockCount = 0;
     let mfCount = 0;
-    let licCount = 0;
     let monthTotal = 0;
     const byId: Record<string, number> = {};
+    const visibleInvestments = investments.filter(
+      (item) => item.kind === 'stock' || item.kind === 'mutual_fund'
+    );
 
-    for (const item of investments) {
+    for (const item of visibleInvestments) {
       if (item.kind === 'stock') {
         stocks += item.amount;
         stockCount += 1;
-      } else if (item.kind === 'mutual_fund') {
+      } else {
         mf += item.amount;
         mfCount += 1;
-      } else {
-        lic += item.amount;
-        licCount += 1;
       }
 
       const itemMonth = getItemAddedThisMonth(item, currentMonthKey);
@@ -130,23 +124,20 @@ export function InvestmentsPage({
       monthTotal += itemMonth;
     }
 
-    const sorted = [...investments].sort((a, b) => b.amount - a.amount);
-    const typeCount =
-      (stockCount > 0 ? 1 : 0) + (mfCount > 0 ? 1 : 0) + (licCount > 0 ? 1 : 0);
+    const sorted = [...visibleInvestments].sort((a, b) => b.amount - a.amount);
+    const typeCount = (stockCount > 0 ? 1 : 0) + (mfCount > 0 ? 1 : 0);
 
     return {
       stockTotal: stocks,
       mfTotal: mf,
-      licTotal: lic,
-      grandTotal: stocks + mf + lic,
+      grandTotal: stocks + mf,
       addedThisMonth: monthTotal,
       monthAddedById: byId,
       sortedInvestments: sorted,
       countsByKind: {
         stock: stockCount,
         mutual_fund: mfCount,
-        lic: licCount,
-      } as Record<InvestmentKind, number>,
+      } as Record<ActiveInvestmentKind, number>,
       activeTypeCount: typeCount,
     };
   }, [investments, currentMonthKey]);
@@ -159,8 +150,6 @@ export function InvestmentsPage({
     setFormKind('stock');
     setFormAmount('');
     setFormDate(getTodayISO());
-    setFormNextDueDate('');
-    setFormFrequency('annual');
     setModalOpen(true);
   };
 
@@ -168,11 +157,9 @@ export function InvestmentsPage({
     setEditingItem(item);
     setModalMode('new');
     setFormName(item.name);
-    setFormKind(item.kind);
+    setFormKind(item.kind === 'mutual_fund' ? 'mutual_fund' : 'stock');
     setFormAmount(String(item.amount));
     setFormDate(item.date ?? '');
-    setFormNextDueDate(item.nextDueDate ?? '');
-    setFormFrequency(item.frequency ?? 'annual');
     setModalOpen(true);
   };
 
@@ -202,27 +189,10 @@ export function InvestmentsPage({
     const trimmedName = formName.trim();
     if (!trimmedName) return;
 
-    const kind = editingItem ? editingItem.kind : formKind;
-    const isLic = kind === 'lic';
-    const validDueDate =
-      isLic && /^\d{4}-\d{2}-\d{2}$/.test(formNextDueDate) ? formNextDueDate : undefined;
-    const extra = isLic
-      ? { nextDueDate: validDueDate, frequency: formFrequency }
-      : undefined;
-
     if (editingItem) {
-      onUpdateInvestment(editingItem.id, trimmedName, parsedAmount, extra);
-      if (isLic && onSaveHolding) {
-        onSaveHolding({
-          ...editingItem,
-          name: trimmedName,
-          amount: parsedAmount,
-          nextDueDate: validDueDate,
-          frequency: formFrequency,
-        });
-      }
+      onUpdateInvestment(editingItem.id, trimmedName, parsedAmount);
     } else {
-      onAddInvestment(trimmedName, kind, parsedAmount, validDate, extra);
+      onAddInvestment(trimmedName, formKind, parsedAmount, validDate);
       if (onSyncToMonth) {
         onSyncToMonth(validDate.slice(0, 7), parsedAmount);
       }
@@ -231,10 +201,9 @@ export function InvestmentsPage({
     closeModal();
   };
 
-  const totalsByKind: Record<InvestmentKind, number> = {
+  const totalsByKind: Record<ActiveInvestmentKind, number> = {
     stock: stockTotal,
     mutual_fund: mfTotal,
-    lic: licTotal,
   };
 
   return (
@@ -288,12 +257,7 @@ export function InvestmentsPage({
         {(() => {
           const items = sortedInvestments.filter((h) => h.kind === activeKind);
           const sectionTotal = totalsByKind[activeKind];
-          const sectionTitle =
-            activeKind === 'stock'
-              ? 'Stocks'
-              : activeKind === 'mutual_fund'
-                ? 'Mutual funds'
-                : 'LIC';
+          const sectionTitle = activeKind === 'stock' ? 'Stocks' : 'Mutual funds';
 
           return (
             <section className="card-flat overflow-hidden lg:col-span-8">
@@ -307,7 +271,6 @@ export function InvestmentsPage({
                     [
                       { kind: 'stock', label: 'Stocks' },
                       { kind: 'mutual_fund', label: 'Mutual funds' },
-                      { kind: 'lic', label: 'LIC' },
                     ] as const
                   ).map((tab) => {
                     const isActive = activeKind === tab.kind;
@@ -369,11 +332,6 @@ export function InvestmentsPage({
                   <div className="sm:hidden divide-y divide-border">
                     {items.map((item, idx) => {
                       const monthAmount = monthAddedById[item.id] ?? 0;
-                      const isOverdue =
-                        item.kind === 'lic' &&
-                        item.nextDueDate &&
-                        /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) &&
-                        item.nextDueDate < todayISO;
                       const isMenuOpen = openMenuId === item.id;
                       const openUpward = idx === items.length - 1;
 
@@ -383,22 +341,9 @@ export function InvestmentsPage({
                           className="flex items-center justify-between gap-3 px-4 py-3"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-medium text-sm text-fg truncate">
-                                {item.name}
-                              </span>
-                              {item.kind === 'lic' && item.nextDueDate && (
-                                <span
-                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
-                                    isOverdue
-                                      ? 'border-error/30 bg-error/10 text-error'
-                                      : 'border-border bg-bg text-fg-muted'
-                                  }`}
-                                >
-                                  Due {formatDateDisplay(item.nextDueDate)}
-                                </span>
-                              )}
-                            </div>
+                            <span className="block font-medium text-sm text-fg truncate">
+                              {item.name}
+                            </span>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -488,31 +433,13 @@ export function InvestmentsPage({
                       <tbody className="divide-y divide-border">
                         {items.map((item) => {
                           const monthAmount = monthAddedById[item.id] ?? 0;
-                          const isOverdue =
-                            item.kind === 'lic' &&
-                            item.nextDueDate &&
-                            /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) &&
-                            item.nextDueDate < todayISO;
 
                           return (
                             <tr key={item.id} className="hover:bg-bg/40">
                               <td className="px-4 py-3.5 sm:px-6">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-medium text-fg">
-                                    {item.name}
-                                  </span>
-                                  {item.kind === 'lic' && item.nextDueDate && (
-                                    <span
-                                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${
-                                        isOverdue
-                                          ? 'border-error/30 bg-error/10 text-error'
-                                          : 'border-border bg-bg text-fg-muted'
-                                      }`}
-                                    >
-                                      Due {formatDateDisplay(item.nextDueDate)}
-                                    </span>
-                                  )}
-                                </div>
+                                <span className="font-medium text-fg">
+                                  {item.name}
+                                </span>
                               </td>
                               <td className="tabular-nums px-4 py-3.5 text-right text-fg">
                                 {monthAmount > 0
@@ -610,7 +537,7 @@ export function InvestmentsPage({
               </button>
             </div>
 
-            {!editingItem && investments.length > 0 && (
+            {!editingItem && sortedInvestments.length > 0 && (
               <div
                 role="tablist"
                 aria-label="Investment entry mode"
@@ -668,7 +595,7 @@ export function InvestmentsPage({
                     >
                       {sortedInvestments.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name} ({KIND_LABELS[item.kind]})
+                          {item.name} ({KIND_LABELS[item.kind === 'mutual_fund' ? 'mutual_fund' : 'stock']})
                         </option>
                       ))}
                     </select>
@@ -737,12 +664,11 @@ export function InvestmentsPage({
                       id="inv-kind-select"
                       value={formKind}
                       disabled={Boolean(editingItem)}
-                      onChange={(e) => setFormKind(e.target.value as InvestmentKind)}
+                      onChange={(e) => setFormKind(e.target.value as ActiveInvestmentKind)}
                       className="input-flat mt-1.5 w-full px-3 text-sm disabled:opacity-60"
                     >
                       <option value="stock">Stock</option>
                       <option value="mutual_fund">Mutual fund</option>
-                      <option value="lic">LIC</option>
                     </select>
                   </div>
 
@@ -780,47 +706,6 @@ export function InvestmentsPage({
                         onChange={(e) => setFormDate(e.target.value)}
                         className="input-flat mt-1.5 w-full px-3 text-sm"
                       />
-                    </div>
-                  )}
-
-                  {formKind === 'lic' && (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="lic-due-date-input"
-                          className="block text-sm font-medium text-fg"
-                        >
-                          Next due date (optional)
-                        </label>
-                        <input
-                          id="lic-due-date-input"
-                          type="date"
-                          value={formNextDueDate}
-                          onChange={(e) => setFormNextDueDate(e.target.value)}
-                          className="input-flat mt-1.5 w-full px-3 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="lic-frequency-select"
-                          className="block text-sm font-medium text-fg"
-                        >
-                          Frequency
-                        </label>
-                        <select
-                          id="lic-frequency-select"
-                          value={formFrequency}
-                          onChange={(e) =>
-                            setFormFrequency(e.target.value as 'monthly' | 'quarterly' | 'annual')
-                          }
-                          className="input-flat mt-1.5 w-full px-3 text-sm"
-                        >
-                          <option value="monthly">Monthly</option>
-                          <option value="quarterly">Quarterly</option>
-                          <option value="annual">Annual</option>
-                        </select>
-                      </div>
                     </div>
                   )}
                 </>

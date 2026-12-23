@@ -11,7 +11,7 @@ const DEMO_SPENDING: Array<[string, number[]]> = [
   ['Other Bills', [3800, 4100, 4000, 4200, 4300, 4400]],
   ['Entertainment & Subscriptions', [1400, 1600, 1500, 1800, 2200, 1500]],
   ['Family & Friends', [3000, 2500, 4000, 5000, 3500, 6000]],
-  ['Other / Uncategorized', [500, 750, 400, 600, 450, 800]],
+  ['Miscellaneous', [500, 750, 400, 600, 450, 800]],
 ];
 
 /**
@@ -118,16 +118,6 @@ export function buildDemoInvestments(): InvestmentHolding[] {
         { id: 'demo-c-n50-2', date: `${m1}-15`, amount: 5000 },
         { id: 'demo-c-n50-3', date: `${currentMonth}-15`, amount: 5000 },
       ],
-    },
-    {
-      id: 'demo-lic-policy',
-      name: 'LIC Jeevan Anand',
-      kind: 'lic',
-      amount: 21232,
-      createdAt: `${m4}-01T10:00:00.000Z`,
-      date: `${m4}-01`,
-      nextDueDate: `${m4}-01`.replace(/^\d{4}/, String(Number(currentMonth.slice(0, 4)) + 1)),
-      frequency: 'annual',
     },
   ];
 }

@@ -91,7 +91,7 @@ const CATEGORY_GROUPS: Array<{ title: string; names: string[] }> = [
   },
   {
     title: 'Savings & Family',
-    names: ['Investments', 'Family & Friends'],
+    names: ['Investments', 'LIC', 'Family & Friends'],
   },
 ];
 

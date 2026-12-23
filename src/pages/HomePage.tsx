@@ -87,13 +87,12 @@ function ChartTooltip({
 }
 
 const INVESTMENT_TYPE_META: Array<{
-  kind: InvestmentKind;
+  kind: 'stock' | 'mutual_fund';
   label: string;
   barOpacityClass: string;
 }> = [
   { kind: 'stock', label: 'Stocks', barOpacityClass: 'opacity-100' },
   { kind: 'mutual_fund', label: 'Mutual funds', barOpacityClass: 'opacity-75' },
-  { kind: 'lic', label: 'LIC', barOpacityClass: 'opacity-50' },
 ];
 
 export function HomePage({
@@ -206,6 +205,7 @@ export function HomePage({
     };
 
     for (const inv of investments) {
+      if (inv.kind !== 'stock' && inv.kind !== 'mutual_fund') continue;
       total += inv.amount;
       byType[inv.kind] = (byType[inv.kind] ?? 0) + inv.amount;
       const contribs = inv.contributions ?? [];
