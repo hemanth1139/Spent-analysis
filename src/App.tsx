@@ -7,6 +7,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_INVESTMENTS,
 } from './data/defaults';
+import { buildExtraPayload, postDataAction, type LoadedRemoteData } from './lib/apiData';
 import { HomePage } from './pages/HomePage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { MonthlyEntryPage } from './pages/MonthlyEntryPage';
@@ -60,21 +61,27 @@ export interface AccountSessionProps {
 
 interface AppProps {
   accountSession?: AccountSessionProps;
+  initialData?: LoadedRemoteData;
 }
 
-export function App({ accountSession }: AppProps = {}) {
+export function App({ accountSession, initialData }: AppProps = {}) {
   const ledgerWipeDoneRef = useRef<boolean>(readLedgerWipeFlag());
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    if (initialData) return initialData.transactions;
     // One-time wipe: legacy monthly totals are dropped for the ledger model.
     if (!readLedgerWipeFlag()) return [];
     return loadTransactions();
   });
-  const [categories, setCategories] = useState<CategoryDef[]>(() => loadCategories());
-  const [investments, setInvestments] = useState<InvestmentHolding[]>(() =>
-    loadInvestments()
+  const [categories, setCategories] = useState<CategoryDef[]>(() =>
+    initialData ? initialData.categories : loadCategories()
   );
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [investments, setInvestments] = useState<InvestmentHolding[]>(() =>
+    initialData ? initialData.investments : loadInvestments()
+  );
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    initialData ? initialData.settings : loadSettings()
+  );
 
   useEffect(() => {
     setNumberFormatLocale(settings.numberFormat ?? 'en-IN');
@@ -87,7 +94,7 @@ export function App({ accountSession }: AppProps = {}) {
   const [monthlyDirty, setMonthlyDirty] = useState(false);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
-    const txs = loadTransactions();
+    const txs = initialData ? initialData.transactions : loadTransactions();
     if (txs.length === 0) return 'ALL';
     const months = Array.from(new Set(txs.map((t) => t.monthKey))).sort((a, b) =>
       b.localeCompare(a)
@@ -125,6 +132,17 @@ export function App({ accountSession }: AppProps = {}) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const syncRemote = useCallback(
+    (payload: Record<string, unknown>, errorTitle: string) => {
+      if (!accountSession) return;
+      void postDataAction(payload).catch((err) => {
+        const msg = err instanceof Error ? err.message : 'Sync failed';
+        addToast(errorTitle, msg, 'error');
+      });
+    },
+    [accountSession, addToast]
+  );
+
   // Guarded navigation: warn before leaving Add spending with unsaved amounts
   const navigate = useCallback(
     (page: PageId) => {
@@ -158,8 +176,16 @@ export function App({ accountSession }: AppProps = {}) {
       if (patch.numberFormat !== undefined) {
         setNumberFormatLocale(patch.numberFormat);
       }
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: nextSettings.lastBackupAt ?? null,
+          extra: buildExtraPayload(nextSettings, investments, categories),
+        },
+        'Failed to save settings'
+      );
     },
-    [settings]
+    [settings, investments, categories, syncRemote]
   );
 
   const handleUpdateFixedBills = useCallback(
@@ -219,9 +245,14 @@ export function App({ accountSession }: AppProps = {}) {
       ]);
       setSelectedMonth(monthKey);
 
+      syncRemote(
+        { action: 'saveMonth', monthKey, transactions: newMonthTxs },
+        'Failed to save month'
+      );
+
       addToast('Month saved', `Saved ${entries.length} entries for ${monthKey}.`);
     },
-    [addToast]
+    [addToast, syncRemote]
   );
 
   // One-time wipe: clear legacy monthly totals when the ledger model shipped.
@@ -261,9 +292,17 @@ export function App({ accountSession }: AppProps = {}) {
       };
       const next = [...investments, newItem];
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Investment added', name);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   const handleUpdateInvestment = useCallback(
@@ -277,9 +316,17 @@ export function App({ accountSession }: AppProps = {}) {
         item.id === id ? { ...item, name, amount, ...extra } : item
       );
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Investment updated', name);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   const handleDeleteInvestment = useCallback(
@@ -287,9 +334,17 @@ export function App({ accountSession }: AppProps = {}) {
       const target = investments.find((i) => i.id === id);
       const next = investments.filter((item) => item.id !== id);
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Investment removed', target?.name);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   const handleAddContribution = useCallback(
@@ -312,9 +367,17 @@ export function App({ accountSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Contribution added', `${target.name} +${formatINR(amount, { noDecimals: true })}`);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   const handleUpdateContribution = useCallback(
@@ -343,9 +406,17 @@ export function App({ accountSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Contribution updated', target.name);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   const handleDeleteContribution = useCallback(
@@ -365,9 +436,17 @@ export function App({ accountSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, next, categories),
+        },
+        'Failed to save investments'
+      );
       addToast('Contribution removed', target.name);
     },
-    [investments, addToast]
+    [investments, settings, categories, syncRemote, addToast]
   );
 
   // Sync an investment amount into a month's "Investments" spending category
@@ -389,12 +468,22 @@ export function App({ accountSession }: AppProps = {}) {
         category: investCatName,
         createdAt: existing?.createdAt ?? nowIso,
       };
+      const updatedMonthTxs = [
+        ...transactions.filter(
+          (tx) => tx.monthKey === monthKey && tx.id.startsWith('monthly|') && tx.id !== txId
+        ),
+        nextTx,
+      ];
       setTransactions((prev) => [
         ...prev.filter((tx) => tx.id !== txId),
         nextTx,
       ]);
+      syncRemote(
+        { action: 'saveMonth', monthKey, transactions: updatedMonthTxs },
+        'Failed to sync investment to month'
+      );
     },
-    [categories, transactions]
+    [categories, transactions, syncRemote]
   );
 
   // Categories actions (add, rename, hide without losing old data)
@@ -415,9 +504,13 @@ export function App({ accountSession }: AppProps = {}) {
       };
       const nextCats = [...categories, nextCat];
       setCategories(nextCats);
+      syncRemote(
+        { action: 'saveCategories', categories: nextCats },
+        'Failed to save categories'
+      );
       addToast('Category added', trimmed);
     },
-    [categories, addToast]
+    [categories, syncRemote, addToast]
   );
 
   const handleRenameCategory = useCallback(
@@ -431,6 +524,12 @@ export function App({ accountSession }: AppProps = {}) {
       const nextCats = categories.map((c) =>
         c.id === categoryId ? { ...c, name: trimmed } : c
       );
+      const updatedTransactions = transactions
+        .filter((tx) => tx.category === oldName)
+        .map((tx) => ({
+          ...tx,
+          category: trimmed,
+        }));
       const nextTxs = transactions.map((tx) => {
         if (tx.category !== oldName) return tx;
         return {
@@ -441,9 +540,17 @@ export function App({ accountSession }: AppProps = {}) {
 
       setCategories(nextCats);
       setTransactions(nextTxs);
+      syncRemote(
+        {
+          action: 'saveCategories',
+          categories: nextCats,
+          updatedTransactions,
+        },
+        'Failed to save categories'
+      );
       addToast('Category renamed', `${oldName} → ${trimmed}`);
     },
-    [categories, transactions, addToast]
+    [categories, transactions, syncRemote, addToast]
   );
 
   const handleToggleHideCategory = useCallback(
@@ -454,13 +561,21 @@ export function App({ accountSession }: AppProps = {}) {
         c.id === categoryId ? { ...c, hidden: !c.hidden } : c
       );
       setCategories(nextCats);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, investments, nextCats),
+        },
+        'Failed to save category settings'
+      );
       addToast(
         target.hidden ? 'Category shown' : 'Category hidden',
         target.name,
         'info'
       );
     },
-    [categories, addToast]
+    [categories, settings, investments, syncRemote, addToast]
   );
 
   const handleUpdateCategoryColor = useCallback(
@@ -470,8 +585,12 @@ export function App({ accountSession }: AppProps = {}) {
         c.id === categoryId ? { ...c, color } : c
       );
       setCategories(nextCats);
+      syncRemote(
+        { action: 'saveCategories', categories: nextCats },
+        'Failed to save categories'
+      );
     },
-    [categories]
+    [categories, syncRemote]
   );
 
   const handleToggleCategoryExcludeFromSpend = useCallback(
@@ -484,6 +603,14 @@ export function App({ accountSession }: AppProps = {}) {
           : c
       );
       setCategories(nextCats);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, investments, nextCats),
+        },
+        'Failed to save category settings'
+      );
       addToast(
         target.excludeFromSpend
           ? 'Counts as spending'
@@ -492,7 +619,7 @@ export function App({ accountSession }: AppProps = {}) {
         'info'
       );
     },
-    [categories, addToast]
+    [categories, settings, investments, syncRemote, addToast]
   );
 
   const handleReorderCategory = useCallback(
@@ -505,8 +632,16 @@ export function App({ accountSession }: AppProps = {}) {
       const [moved] = nextCats.splice(idx, 1);
       nextCats.splice(targetIdx, 0, moved);
       setCategories(nextCats);
+      syncRemote(
+        {
+          action: 'saveSettings',
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, investments, nextCats),
+        },
+        'Failed to save category settings'
+      );
     },
-    [categories]
+    [categories, settings, investments, syncRemote]
   );
 
   // Export / Import / Reset
@@ -654,9 +789,20 @@ export function App({ accountSession }: AppProps = {}) {
       );
       setSelectedMonth(months[0] ?? 'ALL');
 
+      syncRemote(
+        {
+          action: 'replaceAll',
+          transactions: nextTxs,
+          categories: nextCats,
+          lastBackupAt: settings.lastBackupAt ?? null,
+          extra: buildExtraPayload(settings, nextInvs, nextCats),
+        },
+        'Failed to sync data'
+      );
+
       addToast('Data imported', `Loaded ${nextTxs.length} entries.`);
     },
-    [categories, investments, addToast]
+    [categories, investments, settings, syncRemote, addToast]
   );
 
   const handleLoadDemoData = useCallback(() => {
@@ -670,8 +816,19 @@ export function App({ accountSession }: AppProps = {}) {
     setSelectedMonth(months[0] ?? 'ALL');
     setDemoConfirmOpen(false);
 
+    syncRemote(
+      {
+        action: 'replaceAll',
+        transactions: demoTxs,
+        categories,
+        lastBackupAt: settings.lastBackupAt ?? null,
+        extra: buildExtraPayload(settings, demoInvs, categories),
+      },
+      'Failed to sync data'
+    );
+
     addToast('Demo data loaded', '3 months of sample entries added.');
-  }, [addToast]);
+  }, [categories, settings, syncRemote, addToast]);
 
   const handleConfirmReset = useCallback(() => {
     setTransactions([]);
@@ -682,8 +839,19 @@ export function App({ accountSession }: AppProps = {}) {
 
     clearAllStoredData();
 
+    syncRemote(
+      {
+        action: 'replaceAll',
+        transactions: [],
+        categories: DEFAULT_CATEGORIES,
+        lastBackupAt: settings.lastBackupAt ?? null,
+        extra: buildExtraPayload(settings, DEFAULT_INVESTMENTS, DEFAULT_CATEGORIES),
+      },
+      'Failed to sync data'
+    );
+
     addToast('Data reset', 'All monthly entries cleared.', 'info');
-  }, [addToast]);
+  }, [settings, syncRemote, addToast]);
 
   return (
     <div className="min-h-screen bg-transparent text-fg">
