@@ -1,5 +1,6 @@
 import { Edit3, MoreVertical, Plus, Trash2, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CountUpNumber } from '../components/ui/CountUpNumber';
 import type { InvestmentHolding, InvestmentKind } from '../types';
 import { formatINR, getTodayISO } from '../utils/format';
 
@@ -86,6 +87,29 @@ export function InvestmentsPage({
   const [formKind, setFormKind] = useState<ActiveInvestmentKind>('stock');
   const [formAmount, setFormAmount] = useState('');
   const [formDate, setFormDate] = useState(getTodayISO());
+  const [recentAddedId, setRecentAddedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const prevIdsRef = useRef<Set<string>>(new Set(investments.map((i) => i.id)));
+
+  useEffect(() => {
+    const prevIds = prevIdsRef.current;
+    const newlyAdded = investments.find((i) => !prevIds.has(i.id));
+    prevIdsRef.current = new Set(investments.map((i) => i.id));
+    if (!newlyAdded) return;
+    setRecentAddedId(newlyAdded.id);
+    const id = window.setTimeout(() => {
+      setRecentAddedId((cur) => (cur === newlyAdded.id ? null : cur));
+    }, 1200);
+    return () => window.clearTimeout(id);
+  }, [investments]);
+
+  const handleAnimatedDelete = (id: string) => {
+    setDeletingId(id);
+    window.setTimeout(() => {
+      onDeleteInvestment(id);
+      setDeletingId((cur) => (cur === id ? null : cur));
+    }, 200);
+  };
 
   const todayISO = getTodayISO();
   const currentMonthKey = todayISO.slice(0, 7);
@@ -182,6 +206,10 @@ export function InvestmentsPage({
     if (!editingItem && modalMode === 'existing') {
       if (!selectedHoldingId || parsedAmount <= 0) return;
       onAddContribution(selectedHoldingId, parsedAmount, validDate);
+      setRecentAddedId(selectedHoldingId);
+      window.setTimeout(() => {
+        setRecentAddedId((cur) => (cur === selectedHoldingId ? null : cur));
+      }, 1200);
       closeModal();
       return;
     }
@@ -228,15 +256,15 @@ export function InvestmentsPage({
       <section className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Total invested</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-invest">
-            {formatINR(grandTotal, { noDecimals: true })}
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-invest">
+            <CountUpNumber value={grandTotal} durationMs={600} />
           </p>
         </div>
 
         <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Added this month</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-fg">
-            {formatINR(addedThisMonth, { noDecimals: true })}
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-fg">
+            <CountUpNumber value={addedThisMonth} durationMs={600} />
           </p>
         </div>
 
@@ -338,7 +366,9 @@ export function InvestmentsPage({
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-3 px-4 py-3"
+                          className={`flex items-center justify-between gap-3 px-4 py-3 transition-all duration-200 ${
+                            recentAddedId === item.id ? 'animate-row-highlight' : ''
+                          } ${deletingId === item.id ? 'opacity-0 -translate-x-2' : ''}`}
                         >
                           <div className="min-w-0 flex-1">
                             <span className="block font-medium text-sm text-fg truncate">
@@ -402,7 +432,7 @@ export function InvestmentsPage({
                                       role="menuitem"
                                       onClick={() => {
                                         setOpenMenuId(null);
-                                        onDeleteInvestment(item.id);
+                                        handleAnimatedDelete(item.id);
                                       }}
                                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-error hover:bg-error/10"
                                     >
@@ -435,7 +465,12 @@ export function InvestmentsPage({
                           const monthAmount = monthAddedById[item.id] ?? 0;
 
                           return (
-                            <tr key={item.id} className="hover:bg-bg/40">
+                            <tr
+                              key={item.id}
+                              className={`transition-all duration-200 hover:bg-bg/40 ${
+                                recentAddedId === item.id ? 'animate-row-highlight' : ''
+                              } ${deletingId === item.id ? 'opacity-0 -translate-x-2' : ''}`}
+                            >
                               <td className="px-4 py-3.5 sm:px-6">
                                 <span className="font-medium text-fg">
                                   {item.name}
@@ -461,7 +496,7 @@ export function InvestmentsPage({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => onDeleteInvestment(item.id)}
+                                    onClick={() => handleAnimatedDelete(item.id)}
                                     aria-label={`Delete ${item.name}`}
                                     className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2.5 hover:border-error/40 hover:text-error"
                                   >

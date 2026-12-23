@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCategoryDirection, INCOME_CATEGORY } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
@@ -350,9 +351,16 @@ export function MonthlyEntryPage({
             <button
               type="button"
               onClick={handleSave}
-              className="btn-primary w-full px-6 text-base"
+              className="btn-primary inline-flex w-full items-center justify-center gap-1.5 px-6 text-base"
             >
-              {justSaved ? 'Saved ✓' : 'Save'}
+              {justSaved ? (
+                <>
+                  <span>Saved</span>
+                  <Check className="h-4 w-4 animate-check-pop" strokeWidth={2.5} />
+                </>
+              ) : (
+                'Save'
+              )}
             </button>
           </section>
         </aside>
@@ -430,9 +438,16 @@ export function MonthlyEntryPage({
         <button
           type="button"
           onClick={handleSave}
-          className="btn-primary shrink-0 px-6 text-sm"
+          className="btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 px-6 text-sm"
         >
-          {justSaved ? 'Saved ✓' : 'Save'}
+          {justSaved ? (
+            <>
+              <span>Saved</span>
+              <Check className="h-4 w-4 animate-check-pop" strokeWidth={2.5} />
+            </>
+          ) : (
+            'Save'
+          )}
         </button>
       </div>
     </div>

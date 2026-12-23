@@ -1,5 +1,6 @@
 import { BarChart3, Layers, PieChart, TrendingUp, Wallet } from 'lucide-react';
 import { useMemo } from 'react';
+import { CountUpNumber } from '../components/ui/CountUpNumber';
 import {
   Bar,
   BarChart,
@@ -301,15 +302,15 @@ export function HomePage({
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Received</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-[#3B6FB6]">
-            {formatINR(totalReceived, { noDecimals: true })}
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-[#3B6FB6]">
+            <CountUpNumber value={totalReceived} durationMs={600} />
           </p>
         </div>
 
         <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Spent</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-primary">
-            {formatINR(totalSpent, { noDecimals: true })}
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-primary">
+            <CountUpNumber value={totalSpent} durationMs={600} />
           </p>
         </div>
 
@@ -318,11 +319,11 @@ export function HomePage({
             {isOverspent ? 'Overspent' : 'Balance'}
           </p>
           <p
-            className={`mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums ${
+            className={`mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight ${
               isOverspent ? 'text-error' : 'text-fg'
             }`}
           >
-            {formatINR(Math.abs(balance), { noDecimals: true })}
+            <CountUpNumber value={Math.abs(balance)} durationMs={600} />
           </p>
         </div>
 
@@ -330,8 +331,8 @@ export function HomePage({
           <p className="text-sm font-medium text-fg-muted">
             {selectedMonth === 'ALL' ? 'Invested (all time)' : 'Invested'}
           </p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-invest">
-            {formatINR(periodInvested, { noDecimals: true })}
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-invest">
+            <CountUpNumber value={periodInvested} durationMs={600} />
           </p>
         </div>
       </div>

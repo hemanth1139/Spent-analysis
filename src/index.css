@@ -30,13 +30,6 @@
   body {
     min-height: 100vh;
     background-color: #F4F6F4;
-    background-image:
-      radial-gradient(ellipse 900px 400px at 50% 0%, rgba(15, 92, 69, 0.10) 0%, transparent 100%),
-      radial-gradient(circle 520px at 100% 0%, rgba(242, 177, 52, 0.12) 0%, transparent 100%),
-      radial-gradient(circle at 1.5px 1.5px, rgba(15, 92, 69, 0.15) 1.5px, transparent 0);
-    background-size: 100% 400px, 100% 420px, 24px 24px;
-    background-repeat: no-repeat, no-repeat, repeat;
-    background-attachment: fixed;
     color: #14231C;
     font-size: 16px;
     line-height: 1.5;
@@ -48,6 +41,21 @@
   }
 }
 
+/* Fixed atmospheric dot & top-glow canvas behind all pages */
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #F4F6F4;
+  background-image:
+    radial-gradient(ellipse 900px 400px at 50% 0%, rgba(15, 92, 69, 0.10) 0%, transparent 100%),
+    radial-gradient(circle 520px at 100% 0%, rgba(242, 177, 52, 0.12) 0%, transparent 100%),
+    radial-gradient(rgba(15, 92, 69, 0.16) 1.5px, transparent 1.5px);
+  background-size: 100% 400px, 100% 420px, 24px 24px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -56,6 +64,15 @@
   background-color: #FFFFFF;
   border: 1px solid #DCE2DE;
   border-radius: 12px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .card-flat:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -8px rgba(20, 35, 28, 0.08);
+  }
 }
 
 .input-flat {
@@ -83,11 +100,15 @@
   background-color: #0F5C45;
   color: #FFFFFF;
   font-weight: 600;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, transform 120ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
   background-color: #0B4735;
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn-primary:disabled {
@@ -102,12 +123,16 @@
   border: 1px solid #DCE2DE;
   color: #14231C;
   font-weight: 600;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
   background-color: #F4F6F4;
   border-color: #7D8A83;
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .page-title {
@@ -139,8 +164,66 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes barScaleIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .bar-grow {
+  transform-origin: left;
+  animation: barScaleIn 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: checkPop 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rowHighlight {
+  0% {
+    background-color: rgba(242, 177, 52, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-row-highlight {
+  animation: rowHighlight 1200ms ease-out forwards;
 }
 
 @keyframes slideInToast {
@@ -162,9 +245,17 @@
   .bar-grow,
   .btn-primary,
   .btn-secondary,
-  .input-flat {
+  .input-flat,
+  .card-flat {
     transition: none !important;
   }
+  .card-flat:hover {
+    transform: none !important;
+  }
+  .page-enter,
+  .bar-grow,
+  .animate-check-pop,
+  .animate-row-highlight,
   .animate-toast {
     animation: none !important;
   }

@@ -8,6 +8,9 @@ registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <CloudAppShell />
+    <div className="app-bg" aria-hidden="true" />
+    <div className="relative z-10 min-h-screen">
+      <CloudAppShell />
+    </div>
   </StrictMode>
 );
