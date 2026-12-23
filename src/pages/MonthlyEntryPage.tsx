@@ -283,7 +283,7 @@ export function MonthlyEntryPage({
 
       {/* Desktop: Sticky side column (Money received + Totals + Save) beside grouped category inputs */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <aside className="space-y-4 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-[88px]">
+        <aside className="space-y-4 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-6">
           {/* Money received */}
           <section className="card-flat p-5 space-y-3">
             <div>

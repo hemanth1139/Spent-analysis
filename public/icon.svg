@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="RupeeLog logo">
+  
+  <rect x="0" y="0" width="128" height="128" rx="34" fill="#0B4B33" />
+
+  
+  <path d="M44 24 H88 L84 33 H40 Z" fill="#FFFFFF" />
+  <path d="M44 39.5 H88 L84 48.5 H40 Z" fill="#FFFFFF" />
+  <path d="M47 24 H56 A21 20 0 0 1 56 64 H55 L78 87 H65 L42 64 V55 H56 A11 11 0 0 0 56 33 H47 Z" fill="#FFFFFF" />
+
+  
+  <rect x="40" y="96" width="48" height="8" rx="4" fill="#E8A317" />
+</svg>
