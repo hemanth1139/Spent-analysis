@@ -935,7 +935,8 @@ export function App({ cloudSession }: AppProps = {}) {
             : undefined
         }
       >
-        {activePage === 'home' && (
+        <div key={activePage} className="page-enter">
+          {activePage === 'home' && (
           <HomePage
             transactions={transactions}
             categories={categories}
@@ -996,6 +997,7 @@ export function App({ cloudSession }: AppProps = {}) {
             onReorderCategory={handleReorderCategory}
           />
         )}
+        </div>
       </ResponsiveShell>
 
       <ConfirmModal
