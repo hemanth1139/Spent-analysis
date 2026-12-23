@@ -398,7 +398,7 @@ export function HomePage({
           </h2>
 
           {!hasAny6MData ? (
-            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
+            <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2.5 py-5 text-center">
               <BarChart3 className="h-9 w-9 text-fg-muted/35" />
               <p className="max-w-[260px] text-sm text-fg-muted">
                 No received or spent amounts in this 6-month window.
@@ -467,12 +467,12 @@ export function HomePage({
           </h2>
 
           {selectedMonth === 'ALL' ? (
-            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
+            <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2.5 py-5 text-center">
               <PieChart className="h-9 w-9 text-fg-muted/35" />
               <p className="max-w-[240px] text-sm text-fg-muted">
                 {transactions.length > 0
                   ? 'Pick a month above to see monthly spending by category.'
-                  : 'Log an entry or pick a month above to break down spending.'}
+                  : 'Log an entry or pick a month above to see monthly spending by category.'}
               </p>
               {transactions.length > 0 && (
                 <button
@@ -485,7 +485,7 @@ export function HomePage({
               )}
             </div>
           ) : selectedCategoryTotals.length === 0 ? (
-            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
+            <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2.5 py-5 text-center">
               <PieChart className="h-9 w-9 text-fg-muted/35" />
               <p className="max-w-[240px] text-sm text-fg-muted">
                 No spending recorded for {formatMonthLabel(selectedMonth)}.
