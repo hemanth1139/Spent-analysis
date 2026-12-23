@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { PageId } from '../../types';
-import { AppLogo } from '../Logo';
+import { BrandLockup } from '../Logo';
 
 interface ResponsiveShellProps {
   activePage: PageId;
@@ -101,10 +101,10 @@ export function ResponsiveShell({
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full pr-2 text-left"
+              aria-label="RupeeLog Home"
+              className="group inline-flex min-h-[44px] shrink-0 items-center rounded-lg pr-1 text-left"
             >
-              <AppLogo className="h-8 w-8 shrink-0" />
-              <span className="text-lg font-bold text-fg">RupeeLog</span>
+              <BrandLockup />
             </button>
 
             {/* Desktop Nav Pill with sliding #0F5C45 active pill (md+) */}

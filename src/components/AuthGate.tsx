@@ -1,7 +1,7 @@
 import { LogIn, ShieldCheck, UserPlus, WifiOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { allowedEmail, getNeonClient, isNeonConfigured } from '../lib/neonClient';
-import { AppLogo } from './Logo';
+import { BrandLockup } from './Logo';
 
 interface AuthGateProps {
   isOnline: boolean;
@@ -85,14 +85,11 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent p-4 text-fg">
       <div className="card-flat w-full max-w-sm p-6">
-        <div className="flex items-center gap-3">
-          <AppLogo className="h-10 w-10 shrink-0" />
-          <div>
-            <h1 className="text-lg font-bold text-fg">RupeeLog</h1>
-            <p className="text-xs text-fg-muted">
-              Private single-user finance tracker
-            </p>
-          </div>
+        <div className="space-y-1.5">
+          <BrandLockup />
+          <p className="text-xs text-fg-muted">
+            Private single-user finance tracker
+          </p>
         </div>
 
         {!isOnline && (
