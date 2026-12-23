@@ -38,10 +38,6 @@ export function SettingsPage({
   onRequestReset,
   onLoadDemoData,
   onNotifyError,
-  fixedBillCategoryIds,
-  onUpdateFixedBills,
-  settings,
-  onUpdateSettings,
   onExportInvestmentsJSON,
   onExportInvestmentsCSV,
 }: SettingsPageProps) {
@@ -51,7 +47,6 @@ export function SettingsPage({
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
   const spendingCategories = categories.filter((c) => c.name !== INCOME_CATEGORY);
-  const activeFixedIds = fixedBillCategoryIds ?? settings?.fixedBillCategoryIds ?? [];
 
   const handleCreateCategory = (e: FormEvent) => {
     e.preventDefault();
@@ -67,19 +62,6 @@ export function SettingsPage({
       onRenameCategory(catId, trimmed);
     }
     setEditingCatId(null);
-  };
-
-  const handleToggleFixedBill = (catId: string) => {
-    const exists = activeFixedIds.includes(catId);
-    const nextIds = exists
-      ? activeFixedIds.filter((id) => id !== catId)
-      : [...activeFixedIds, catId];
-
-    if (onUpdateFixedBills) {
-      onUpdateFixedBills(nextIds);
-    } else if (onUpdateSettings) {
-      onUpdateSettings({ fixedBillCategoryIds: nextIds });
-    }
   };
 
   const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -222,39 +204,7 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* 2. Fixed bills */}
-      <section className="card-flat p-5 sm:p-6">
-        <h2 className="text-lg font-semibold text-fg">Fixed bills</h2>
-        <p className="mt-1 text-sm text-fg-muted">
-          Choose which categories are copied when you use &ldquo;Copy fixed bills&rdquo; on Add
-          spending.
-        </p>
-
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {spendingCategories.map((cat) => {
-            const checked = activeFixedIds.includes(cat.id);
-
-            return (
-              <label
-                key={cat.id}
-                className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-border px-3.5 py-2 hover:bg-bg/50"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => handleToggleFixedBill(cat.id)}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span className={`text-sm font-medium ${cat.hidden ? 'text-fg-muted' : 'text-fg'}`}>
-                  {cat.name}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. Export & data */}
+      {/* 2. Export & data */}
       <section className="card-flat p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-fg">Export &amp; data</h2>
         <p className="mt-1 text-sm text-fg-muted">

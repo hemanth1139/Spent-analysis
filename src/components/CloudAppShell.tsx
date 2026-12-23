@@ -355,7 +355,7 @@ export function CloudAppShell() {
   // 2. Checking session
   if (sessionLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg p-4 text-fg">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-transparent p-4 text-fg">
         <Loader2 className="h-7 w-7 animate-spin text-primary motion-reduce:animate-none" />
         <p className="text-xs font-medium text-fg-muted">
           Checking session…
@@ -367,7 +367,7 @@ export function CloudAppShell() {
   // 3. Offline before session could be verified
   if (!sessionUser && !isOnline && sessionCheckError) {
     return (
-      <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <div className="flex min-h-screen flex-col bg-transparent text-fg">
         <OfflineBanner isOnline={false} />
         <div className="flex flex-1 items-center justify-center p-4">
           <div className="card-flat w-full max-w-sm p-6 text-center">
@@ -402,7 +402,7 @@ export function CloudAppShell() {
   // 5. Offline before initial remote data is loaded
   if (!isOnline && !remoteData) {
     return (
-      <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <div className="flex min-h-screen flex-col bg-transparent text-fg">
         <OfflineBanner isOnline={false} />
         <div className="flex flex-1 items-center justify-center p-4">
           <div className="card-flat w-full max-w-sm p-6 text-center">
@@ -432,7 +432,7 @@ export function CloudAppShell() {
   // 6. Loading initial remote data
   if (!remoteData && (dataLoading || !syncError)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg p-4 text-fg">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-transparent p-4 text-fg">
         <Loader2 className="h-7 w-7 animate-spin text-primary motion-reduce:animate-none" />
         <p className="text-xs font-medium text-fg-muted">
           Loading your data from Neon Postgres…
@@ -444,7 +444,7 @@ export function CloudAppShell() {
   // 7. Initial data load error
   if (!remoteData && syncError) {
     return (
-      <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <div className="flex min-h-screen flex-col bg-transparent text-fg">
         <OfflineBanner isOnline={isOnline} syncError={syncError} onRetry={() => void reloadData()} />
         <div className="flex flex-1 items-center justify-center p-4">
           <div className="card-flat w-full max-w-md p-6 text-center">
@@ -486,7 +486,7 @@ export function CloudAppShell() {
     const localMetrics = computeSnapshotMetrics(localSnapshot);
 
     return (
-      <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <div className="flex min-h-screen flex-col bg-transparent text-fg">
         <OfflineBanner isOnline={isOnline} syncError={syncError} />
         <div className="flex flex-1 items-center justify-center p-4">
           <div className="card-flat w-full max-w-lg p-6">
@@ -692,7 +692,7 @@ export function CloudAppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="min-h-screen bg-transparent text-fg">
       <OfflineBanner isOnline={isOnline} syncError={syncError} onRetry={() => void reloadData()} />
       <App
         key={`${sessionUser.id}-${dataVersion}`}

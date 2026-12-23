@@ -94,7 +94,7 @@ export function ResponsiveShell({
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-fg">
       {/* Floating Rounded Navbar (Fixed while scrolling) */}
-      <header className="fixed inset-x-3 top-3 z-40 mx-auto max-w-[1100px] md:inset-x-4 md:top-4">
+      <header className="fixed left-4 right-4 top-3 z-40 mx-auto max-w-[1800px] sm:left-8 sm:right-8 md:top-4">
         <div className="flex h-14 items-center justify-between rounded-full border border-border bg-surface/85 px-3 shadow-[0_8px_24px_-8px_rgba(20,35,28,0.08)] backdrop-blur-md sm:px-4 md:h-16">
           {/* Left: Brand */}
           <button
@@ -209,7 +209,7 @@ export function ResponsiveShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 pt-22 pb-28 sm:px-6 md:pt-26 md:pb-12">
+      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 pt-22 pb-28 sm:px-8 md:pt-26 md:pb-12">
         {children}
       </main>
 

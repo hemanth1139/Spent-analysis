@@ -18,7 +18,7 @@ export function AuthGate({ isOnline, onAuthenticated }: AuthGateProps) {
 
   if (!isNeonConfigured) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
+      <div className="flex min-h-screen items-center justify-center bg-transparent p-4 text-fg">
         <div className="card-flat w-full max-w-md p-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-bg text-fg">
             <ShieldCheck className="h-5 w-5" />
@@ -83,7 +83,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
+    <div className="flex min-h-screen items-center justify-center bg-transparent p-4 text-fg">
       <div className="card-flat w-full max-w-sm p-6">
         <div className="flex items-center gap-3">
           <AppLogo className="h-10 w-10 shrink-0" />

@@ -7,13 +7,6 @@ import {
   getTodayISO,
 } from '../utils/format';
 
-const DEFAULT_FIXED_BILL_NAMES = new Set([
-  'Mobile & Internet',
-  'Entertainment & Subscriptions',
-  'Insurance',
-  'Other Bills',
-]);
-
 export interface MonthlyEntryPageProps {
   categories: CategoryDef[];
   transactions: Transaction[];
@@ -79,7 +72,6 @@ export function MonthlyEntryPage({
   categories,
   transactions,
   initialMonth,
-  fixedBillCategoryIds,
   onSaveMonth,
   onDirtyChange,
 }: MonthlyEntryPageProps) {
@@ -134,7 +126,6 @@ export function MonthlyEntryPage({
     buildInitialInputs(spendingCategories, savedAmounts)
   );
 
-  // Re-initialize inputs from savedAmounts & savedReceived whenever monthKey or saved data changes
   useEffect(() => {
     setReceivedInput(savedReceived > 0 ? String(savedReceived) : '');
     setInputs(buildInitialInputs(spendingCategories, savedAmounts));
@@ -170,39 +161,6 @@ export function MonthlyEntryPage({
 
   const liveBalance = liveReceived - liveSpent;
   const isOverspent = liveBalance < 0;
-
-  const fixedBillSet = useMemo(() => {
-    if (fixedBillCategoryIds && fixedBillCategoryIds.length > 0) {
-      const idSet = new Set(fixedBillCategoryIds);
-      return new Set(
-        spendingCategories.filter((c) => idSet.has(c.id)).map((c) => c.name)
-      );
-    }
-    return DEFAULT_FIXED_BILL_NAMES;
-  }, [fixedBillCategoryIds, spendingCategories]);
-
-  const hasPrevFixedBills = useMemo(
-    () =>
-      spendingCategories.some(
-        (cat) =>
-          fixedBillSet.has(cat.name) && (prevSavedAmounts[cat.name] ?? 0) > 0
-      ),
-    [spendingCategories, fixedBillSet, prevSavedAmounts]
-  );
-
-  const handleCopyFixedBills = () => {
-    setInputs((prev) => {
-      const next = { ...prev };
-      for (const cat of spendingCategories) {
-        if (!fixedBillSet.has(cat.name)) continue;
-        const prevAmt = prevSavedAmounts[cat.name] ?? 0;
-        if (prevAmt > 0) {
-          next[cat.name] = String(prevAmt);
-        }
-      }
-      return next;
-    });
-  };
 
   const handleAmountChange = (catName: string, raw: string) => {
     setInputs((prev) => ({ ...prev, [catName]: sanitizeDecimalInput(raw) }));
@@ -251,127 +209,124 @@ export function MonthlyEntryPage({
           <div className="page-title-bar" />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="month"
-            aria-label="Select month"
-            value={monthKey}
-            onChange={(e) => {
-              if (e.target.value) setMonthKey(e.target.value);
-            }}
-            className="input-flat px-3 text-base"
-          />
-          <button
-            type="button"
-            onClick={handleCopyFixedBills}
-            disabled={!hasPrevFixedBills}
-            className="btn-secondary px-4 text-sm disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            Copy fixed bills
-          </button>
-        </div>
+        <input
+          type="month"
+          aria-label="Select month"
+          value={monthKey}
+          onChange={(e) => {
+            if (e.target.value) setMonthKey(e.target.value);
+          }}
+          className="input-flat px-3 text-base"
+        />
       </div>
 
-      {/* Money received */}
-      <section className="card-flat p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <label
-              htmlFor="monthly-received-input"
-              className="block text-base font-semibold text-fg"
-            >
-              Money received
-            </label>
-            <p className="text-sm text-fg-muted tabular-nums">
-              Last month: {formatINR(prevSavedReceived, { noDecimals: true })}
-            </p>
-          </div>
-
-          <input
-            id="monthly-received-input"
-            type="text"
-            inputMode="decimal"
-            placeholder="0"
-            value={receivedInput}
-            onChange={(e) =>
-              setReceivedInput(sanitizeDecimalInput(e.target.value))
-            }
-            className="input-flat w-40 sm:w-48 px-3 text-right tabular-nums text-base"
-          />
-        </div>
-      </section>
-
-      {/* Spending categories (compact multi-column grid) */}
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold text-fg">Spending by category</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {spendingCategories.map((cat) => {
-            const lastMonthAmt = prevSavedAmounts[cat.name] ?? 0;
-            return (
-              <div
-                key={cat.id}
-                className="card-flat flex items-center justify-between gap-3 px-4 py-3"
+      {/* Desktop: Sticky side column (Money received + Totals + Save) beside 2-column category grid */}
+      <div className="flex flex-col gap-6 min-[1200px]:flex-row min-[1200px]:items-start">
+        <aside className="space-y-4 min-[1200px]:w-[360px] min-[1200px]:shrink-0 min-[1200px]:sticky min-[1200px]:top-24">
+          {/* Money received */}
+          <section className="card-flat p-5 space-y-3">
+            <div>
+              <label
+                htmlFor="monthly-received-input"
+                className="block text-base font-semibold text-fg"
               >
-                <div className="min-w-0">
-                  <p className="font-semibold text-fg truncate text-sm sm:text-base">
-                    {cat.name}
-                  </p>
-                  <p className="text-xs sm:text-sm text-fg-muted tabular-nums">
-                    Last month: {formatINR(lastMonthAmt, { noDecimals: true })}
-                  </p>
-                </div>
+                Money received
+              </label>
+              <p className="text-sm text-fg-muted tabular-nums">
+                Last month: {formatINR(prevSavedReceived, { noDecimals: true })}
+              </p>
+            </div>
 
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={cat.name}
-                  placeholder="0"
-                  value={inputs[cat.name] ?? ''}
-                  onChange={(e) => handleAmountChange(cat.name, e.target.value)}
-                  className="input-flat w-32 shrink-0 px-3 text-right tabular-nums text-base"
-                />
+            <input
+              id="monthly-received-input"
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={receivedInput}
+              onChange={(e) =>
+                setReceivedInput(sanitizeDecimalInput(e.target.value))
+              }
+              className="input-flat w-full px-3 text-right tabular-nums text-base"
+            />
+          </section>
+
+          {/* Totals & Save */}
+          <section className="card-flat p-5 space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-fg-muted">Received</span>
+                <span className="tabular-nums text-lg font-bold text-[#3B6FB6]">
+                  {formatINR(liveReceived, { noDecimals: true })}
+                </span>
               </div>
-            );
-          })}
-        </div>
-      </section>
 
-      {/* Footer / Summary & Save bar */}
-      <div className="card-flat p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-6 sm:gap-8">
-          <div>
-            <p className="text-xs sm:text-sm text-fg-muted">Received</p>
-            <p className="tabular-nums text-xl sm:text-2xl font-bold text-[#3B6FB6]">
-              {formatINR(liveReceived, { noDecimals: true })}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs sm:text-sm text-fg-muted">Spent</p>
-            <p className="tabular-nums text-xl sm:text-2xl font-bold text-primary">
-              {formatINR(liveSpent, { noDecimals: true })}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs sm:text-sm text-fg-muted">
-              {isOverspent ? 'Overspent' : 'Balance'}
-            </p>
-            <p
-              className={`tabular-nums text-xl sm:text-2xl font-bold ${
-                isOverspent ? 'text-error' : 'text-fg'
-              }`}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-fg-muted">Spent</span>
+                <span className="tabular-nums text-lg font-bold text-primary">
+                  {formatINR(liveSpent, { noDecimals: true })}
+                </span>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                <span className="text-sm font-medium text-fg-muted">
+                  {isOverspent ? 'Overspent' : 'Balance'}
+                </span>
+                <span
+                  className={`tabular-nums text-2xl font-bold ${
+                    isOverspent ? 'text-error' : 'text-fg'
+                  }`}
+                >
+                  {formatINR(Math.abs(liveBalance), { noDecimals: true })}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSave}
+              className="btn-primary w-full px-6 text-base"
             >
-              {formatINR(Math.abs(liveBalance), { noDecimals: true })}
-            </p>
-          </div>
-        </div>
+              {justSaved ? 'Saved ✓' : 'Save'}
+            </button>
+          </section>
+        </aside>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          className="btn-primary px-6 text-base"
-        >
-          {justSaved ? 'Saved ✓' : 'Save'}
-        </button>
+        {/* Spending categories (2-column grid on tablets/desktop, 1 column on mobile) */}
+        <section className="flex-1 min-w-0 space-y-3">
+          <h2 className="text-base font-semibold text-fg">
+            Spending by category
+          </h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {spendingCategories.map((cat) => {
+              const lastMonthAmt = prevSavedAmounts[cat.name] ?? 0;
+              return (
+                <div
+                  key={cat.id}
+                  className="card-flat flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-fg truncate text-sm sm:text-base">
+                      {cat.name}
+                    </p>
+                    <p className="text-xs sm:text-sm text-fg-muted tabular-nums">
+                      Last month: {formatINR(lastMonthAmt, { noDecimals: true })}
+                    </p>
+                  </div>
+
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={cat.name}
+                    placeholder="0"
+                    value={inputs[cat.name] ?? ''}
+                    onChange={(e) => handleAmountChange(cat.name, e.target.value)}
+                    className="input-flat w-32 sm:w-36 shrink-0 px-3 text-right tabular-nums text-base"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </div>
   );

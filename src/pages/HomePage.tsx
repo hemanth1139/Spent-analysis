@@ -13,6 +13,7 @@ import {
 import type {
   CategoryDef,
   InvestmentHolding,
+  InvestmentKind,
   Transaction,
 } from '../types';
 import {
@@ -85,6 +86,16 @@ function ChartTooltip({
   );
 }
 
+const INVESTMENT_TYPE_META: Array<{
+  kind: InvestmentKind;
+  label: string;
+  barOpacityClass: string;
+}> = [
+  { kind: 'stock', label: 'Stocks', barOpacityClass: 'opacity-100' },
+  { kind: 'mutual_fund', label: 'Mutual funds', barOpacityClass: 'opacity-75' },
+  { kind: 'lic', label: 'LIC', barOpacityClass: 'opacity-50' },
+];
+
 export function HomePage({
   transactions,
   categories,
@@ -115,7 +126,6 @@ export function HomePage({
     [categories]
   );
 
-  // Aggregate Received (CR) and Spent (DR) by month, selected period, and all-time category totals
   const {
     receivedByMonth,
     spentByMonth,
@@ -124,7 +134,6 @@ export function HomePage({
     selectedCategoryTotals,
     allTimeCategoryTotals,
     allTimeTotalSpent,
-    hasSelectedMonthData,
   } = useMemo(() => {
     const recMonth = new Map<string, number>();
     const spMonth = new Map<string, number>();
@@ -133,7 +142,6 @@ export function HomePage({
     let recTotal = 0;
     let spTotal = 0;
     let allSpent = 0;
-    let hasSelData = false;
 
     for (const tx of transactions) {
       const isSelected =
@@ -148,7 +156,6 @@ export function HomePage({
         }
         if (isSelected) {
           recTotal += tx.amount;
-          hasSelData = true;
         }
         continue;
       }
@@ -163,7 +170,6 @@ export function HomePage({
 
       if (isSelected) {
         spTotal += tx.amount;
-        hasSelData = true;
         selCatMap.set(
           tx.category,
           (selCatMap.get(tx.category) ?? 0) + tx.amount
@@ -187,17 +193,21 @@ export function HomePage({
       selectedCategoryTotals: sortedSelected,
       allTimeCategoryTotals: sortedAllTime,
       allTimeTotalSpent: allSpent,
-      hasSelectedMonthData: hasSelData,
     };
   }, [transactions, excludedCategories, selectedMonth]);
 
-  // Total invested (portfolio total, or additions in selected month if dated? Keep card clear: Total invested for all-time / period)
-  const { totalInvested, investedByMonth } = useMemo(() => {
+  const { totalInvested, investedByMonth, investedByType } = useMemo(() => {
     let total = 0;
     const byMonth = new Map<string, number>();
+    const byType: Record<InvestmentKind, number> = {
+      stock: 0,
+      mutual_fund: 0,
+      lic: 0,
+    };
 
     for (const inv of investments) {
       total += inv.amount;
+      byType[inv.kind] = (byType[inv.kind] ?? 0) + inv.amount;
       const contribs = inv.contributions ?? [];
       let contribSum = 0;
       for (const c of contribs) {
@@ -214,7 +224,11 @@ export function HomePage({
       }
     }
 
-    return { totalInvested: total, investedByMonth: byMonth };
+    return {
+      totalInvested: total,
+      investedByMonth: byMonth,
+      investedByType: byType,
+    };
   }, [investments]);
 
   const periodInvested =
@@ -222,7 +236,9 @@ export function HomePage({
       ? totalInvested
       : (investedByMonth.get(selectedMonth) ?? 0);
 
-  // Chart 2: Received and spent, last 6 months ending at selectedMonth (or latest month with data if ALL)
+  const balance = totalReceived - totalSpent;
+  const isOverspent = balance < 0;
+
   const latestDataMonth = monthOptions[0] ?? currentMonth;
   const endMonthFor6M =
     selectedMonth === 'ALL' ? latestDataMonth : selectedMonth;
@@ -248,30 +264,41 @@ export function HomePage({
 
   return (
     <div className="space-y-6">
-      {/* Header + Month Selector */}
+      {/* Header + Month Selector + One Monthly entry button */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title">Home</h1>
           <div className="page-title-bar" />
         </div>
 
-        <select
-          aria-label="Select month"
-          value={selectedMonth}
-          onChange={(e) => onChangeMonth(e.target.value)}
-          className="input-flat px-3 text-base"
-        >
-          {monthOptions.map((m) => (
-            <option key={m} value={m}>
-              {formatMonthLabel(m)}
-            </option>
-          ))}
-          <option value="ALL">All time</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Select month"
+            value={selectedMonth}
+            onChange={(e) => onChangeMonth(e.target.value)}
+            className="input-flat px-3 text-base"
+          >
+            {monthOptions.map((m) => (
+              <option key={m} value={m}>
+                {formatMonthLabel(m)}
+              </option>
+            ))}
+            <option value="ALL">All time</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={onGoToAddSpending}
+            className="btn-primary inline-flex items-center gap-2 px-4 text-sm"
+          >
+            <Wallet className="h-4 w-4" />
+            Monthly entry
+          </button>
+        </div>
       </div>
 
-      {/* Top 3 KPI Cards: Received, Spent, Invested */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* Row 1: Four equal cards: Received, Spent, Balance, Invested */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1200px]:grid-cols-4">
         <div className="card-flat p-5 sm:p-6">
           <p className="text-sm font-medium text-fg-muted">Received</p>
           <p className="main-total mt-2 text-[#3B6FB6]">
@@ -288,7 +315,20 @@ export function HomePage({
 
         <div className="card-flat p-5 sm:p-6">
           <p className="text-sm font-medium text-fg-muted">
-            {selectedMonth === 'ALL' ? 'Invested (all time)' : 'Invested (this month)'}
+            {isOverspent ? 'Overspent' : 'Balance'}
+          </p>
+          <p
+            className={`main-total mt-2 ${
+              isOverspent ? 'text-error' : 'text-fg'
+            }`}
+          >
+            {formatINR(Math.abs(balance), { noDecimals: true })}
+          </p>
+        </div>
+
+        <div className="card-flat p-5 sm:p-6">
+          <p className="text-sm font-medium text-fg-muted">
+            {selectedMonth === 'ALL' ? 'Invested (all time)' : 'Invested'}
           </p>
           <p className="main-total mt-2 text-invest">
             {formatINR(periodInvested, { noDecimals: true })}
@@ -296,198 +336,220 @@ export function HomePage({
         </div>
       </div>
 
-      {/* Empty state if no transactions at all */}
-      {transactions.length === 0 ? (
-        <div className="card-flat p-8 sm:p-10 text-center space-y-4">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Wallet className="h-6 w-6" />
-          </div>
-          <p className="text-base text-fg-muted">
-            No spending or received amounts recorded yet.
-          </p>
-          <button
-            type="button"
-            onClick={onGoToAddSpending}
-            className="btn-primary px-6"
-          >
-            Monthly entry
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Chart 2 (Full Width): Received and spent, last 6 months */}
-          <div className="card-flat p-5 sm:p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-fg">
-              Received and spent, last 6 months
-            </h2>
+      {/* Row 2: Chart 2 (2/3) + Spending by category (1/3) */}
+      <div className="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-3">
+        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-2">
+          <h2 className="text-lg font-semibold text-fg">
+            Received and spent, last 6 months
+          </h2>
 
-            {!hasAny6MData ? (
-              <p className="py-6 text-sm text-fg-muted">
+          {!hasAny6MData ? (
+            <div className="flex min-h-[320px] flex-1 items-center justify-center text-center">
+              <p className="text-sm text-fg-muted">
                 No received or spent amounts in this 6-month window.
               </p>
-            ) : (
-              <div className="h-64 sm:h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={trendData}
-                    margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      stroke="#DCE2DE"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fill: '#52615A', fontSize: 12 }}
-                      axisLine={{ stroke: '#DCE2DE' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fill: '#52615A', fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                      tickFormatter={(v) => formatINRShort(Number(v))}
-                      width={56}
-                    />
-                    <Tooltip
-                      content={<ChartTooltip />}
-                      cursor={{ fill: 'rgba(15, 92, 69, 0.06)' }}
-                    />
-                    <Legend
-                      wrapperStyle={{ fontSize: '12px', color: '#52615A' }}
-                    />
-                    <Bar
-                      dataKey="received"
-                      name="Received"
-                      fill="#3B6FB6"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="spent"
-                      name="Spent"
-                      fill="#0F5C45"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-
-          {/* Charts 1 and 3 side-by-side on desktop, stacked on mobile */}
-          <div
-            className={`grid grid-cols-1 gap-4 ${
-              selectedMonth !== 'ALL' ? 'lg:grid-cols-2' : ''
-            }`}
-          >
-            {/* Chart 1: Spending by category (hidden when All time is selected) */}
-            {selectedMonth !== 'ALL' && (
-              <div className="card-flat p-5 sm:p-6 space-y-4">
-                <h2 className="text-lg font-semibold text-fg">
-                  Spending by category
-                </h2>
-
-                {!hasSelectedMonthData || selectedCategoryTotals.length === 0 ? (
-                  <div className="space-y-3 py-4">
-                    <p className="text-sm text-fg-muted">
-                      No spending recorded for {formatMonthLabel(selectedMonth)}.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={onGoToAddSpending}
-                      className="btn-primary px-4 text-sm"
-                    >
-                      Monthly entry
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3.5">
-                    {selectedCategoryTotals.map((cat) => {
-                      const pct =
-                        totalSpent > 0
-                          ? Math.round((cat.amount / totalSpent) * 100)
-                          : 0;
-                      const widthPct =
-                        maxSelectedCat > 0
-                          ? Math.max(2, (cat.amount / maxSelectedCat) * 100)
-                          : 0;
-                      return (
-                        <div key={cat.name} className="space-y-1.5">
-                          <div className="flex items-baseline justify-between gap-3 text-sm">
-                            <span className="font-medium text-fg truncate">
-                              {cat.name}
-                            </span>
-                            <span className="tabular-nums text-fg-muted shrink-0">
-                              <span className="font-semibold text-fg">
-                                {formatINR(cat.amount, { noDecimals: true })}
-                              </span>{' '}
-                              ({pct}%)
-                            </span>
-                          </div>
-                          <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden">
-                            <div
-                              className="bar-grow h-full rounded-full bg-primary"
-                              style={{ width: `${widthPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Chart 3: All-time spending by category (independent of month selector) */}
-            <div className="card-flat p-5 sm:p-6 space-y-4">
-              <h2 className="text-lg font-semibold text-fg">
-                All-time spending by category
-              </h2>
-
-              {allTimeCategoryTotals.length === 0 ? (
-                <p className="py-4 text-sm text-fg-muted">
-                  No spending recorded yet.
-                </p>
-              ) : (
-                <div className="space-y-3.5">
-                  {allTimeCategoryTotals.map((cat) => {
-                    const pct =
-                      allTimeTotalSpent > 0
-                        ? Math.round((cat.amount / allTimeTotalSpent) * 100)
-                        : 0;
-                    const widthPct =
-                      maxAllTimeCat > 0
-                        ? Math.max(2, (cat.amount / maxAllTimeCat) * 100)
-                        : 0;
-                    return (
-                      <div key={cat.name} className="space-y-1.5">
-                        <div className="flex items-baseline justify-between gap-3 text-sm">
-                          <span className="font-medium text-fg truncate">
-                            {cat.name}
-                          </span>
-                          <span className="tabular-nums text-fg-muted shrink-0">
-                            <span className="font-semibold text-fg">
-                              {formatINR(cat.amount, { noDecimals: true })}
-                            </span>{' '}
-                            ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden">
-                          <div
-                            className="bar-grow h-full rounded-full bg-primary"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
-          </div>
-        </>
-      )}
+          ) : (
+            <div className="mt-4 min-h-[320px] h-[340px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={trendData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    stroke="#DCE2DE"
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: '#52615A', fontSize: 12 }}
+                    axisLine={{ stroke: '#DCE2DE' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: '#52615A', fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => formatINRShort(Number(v))}
+                    width={56}
+                  />
+                  <Tooltip
+                    content={<ChartTooltip />}
+                    cursor={{ fill: 'rgba(15, 92, 69, 0.06)' }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: '12px', color: '#52615A' }}
+                  />
+                  <Bar
+                    dataKey="received"
+                    name="Received"
+                    fill="#3B6FB6"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="spent"
+                    name="Spent"
+                    fill="#0F5C45"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-1">
+          <h2 className="text-lg font-semibold text-fg">
+            Spending by category
+          </h2>
+
+          {selectedMonth === 'ALL' ? (
+            <div className="flex flex-1 items-center justify-center py-10 text-center">
+              <p className="text-sm text-fg-muted">
+                Pick a month above to see monthly spending by category.
+              </p>
+            </div>
+          ) : selectedCategoryTotals.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-10 text-center">
+              <p className="text-sm text-fg-muted">
+                No spending recorded for {formatMonthLabel(selectedMonth)}.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3.5">
+              {selectedCategoryTotals.map((cat) => {
+                const pct =
+                  totalSpent > 0
+                    ? Math.round((cat.amount / totalSpent) * 100)
+                    : 0;
+                const widthPct =
+                  maxSelectedCat > 0
+                    ? Math.max(2, (cat.amount / maxSelectedCat) * 100)
+                    : 0;
+                return (
+                  <div key={cat.name} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="font-medium text-fg truncate">
+                        {cat.name}
+                      </span>
+                      <span className="tabular-nums text-fg-muted shrink-0">
+                        <span className="font-semibold text-fg">
+                          {formatINR(cat.amount, { noDecimals: true })}
+                        </span>{' '}
+                        ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden">
+                      <div
+                        className="bar-grow h-full rounded-full bg-primary"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Row 3: All-time spending by category (2/3) + Investments by type (1/3) */}
+      <div className="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-3">
+        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-2">
+          <h2 className="text-lg font-semibold text-fg">
+            All-time spending by category
+          </h2>
+
+          {allTimeCategoryTotals.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-10 text-center">
+              <p className="text-sm text-fg-muted">
+                No spending recorded yet.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {allTimeCategoryTotals.map((cat) => {
+                const pct =
+                  allTimeTotalSpent > 0
+                    ? Math.round((cat.amount / allTimeTotalSpent) * 100)
+                    : 0;
+                const widthPct =
+                  maxAllTimeCat > 0
+                    ? Math.max(2, (cat.amount / maxAllTimeCat) * 100)
+                    : 0;
+                return (
+                  <div key={cat.name} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="font-medium text-fg truncate">
+                        {cat.name}
+                      </span>
+                      <span className="tabular-nums text-fg-muted shrink-0">
+                        <span className="font-semibold text-fg">
+                          {formatINR(cat.amount, { noDecimals: true })}
+                        </span>{' '}
+                        ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden">
+                      <div
+                        className="bar-grow h-full rounded-full bg-primary"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-1">
+          <h2 className="text-lg font-semibold text-fg">
+            Investments by type
+          </h2>
+
+          {totalInvested <= 0 ? (
+            <div className="flex flex-1 items-center justify-center py-10 text-center">
+              <p className="text-sm text-fg-muted">
+                No investments recorded yet.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {INVESTMENT_TYPE_META.map((row) => {
+                const amount = investedByType[row.kind];
+                const pct =
+                  totalInvested > 0
+                    ? Math.round((amount / totalInvested) * 100)
+                    : 0;
+                const widthPct =
+                  totalInvested > 0 ? (amount / totalInvested) * 100 : 0;
+
+                return (
+                  <div key={row.kind} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="font-medium text-fg">{row.label}</span>
+                      <span className="tabular-nums text-fg-muted">
+                        <span className="font-semibold text-fg">
+                          {formatINR(amount, { noDecimals: true })}
+                        </span>{' '}
+                        ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg">
+                      <div
+                        className={`bar-grow h-full rounded-full bg-invest ${row.barOpacityClass}`}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
