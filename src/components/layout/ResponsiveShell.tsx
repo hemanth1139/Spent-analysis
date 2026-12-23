@@ -32,6 +32,12 @@ const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
   { id: 'investments', label: 'Investments', icon: TrendingUp },
 ];
 
+const MOBILE_NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
+  NAV_ITEMS[1], // Monthly entry (left)
+  NAV_ITEMS[0], // Home (centre)
+  NAV_ITEMS[2], // Investments (right)
+];
+
 export function ResponsiveShell({
   activePage,
   onNavigate,
@@ -410,10 +416,10 @@ export function ResponsiveShell({
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-3 items-end px-2 py-1.5">
-          {NAV_ITEMS.map((tab) => {
+          {MOBILE_NAV_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activePage === tab.id;
-            const isCenter = tab.id === 'monthly';
+            const isCenter = tab.id === 'home';
 
             if (isCenter) {
               return (
