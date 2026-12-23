@@ -1,82 +1,50 @@
-import { LogIn, ShieldCheck, UserPlus, WifiOff } from 'lucide-react';
+import { Lock, LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { allowedEmail, getNeonClient, isNeonConfigured } from '../lib/neonClient';
 import { BrandLockup } from './Logo';
 
 interface AuthGateProps {
-  isOnline: boolean;
-  onAuthenticated: () => void;
+  onAuthenticated: (email: string) => void;
 }
 
-export function AuthGate({ isOnline, onAuthenticated }: AuthGateProps) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState(allowedEmail || '');
+export function AuthGate({ onAuthenticated }: AuthGateProps) {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  if (!isNeonConfigured) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-transparent p-4 text-fg">
-        <div className="card-flat w-full max-w-md p-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-bg text-fg">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <h1 className="mt-4 text-lg font-bold text-fg">
-            Connect Neon Auth &amp; Data API
-          </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-            Add your public Neon endpoints to <code className="font-mono">.env</code> (local) and
-            Vercel Environment Variables:
-          </p>
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-bg p-3 font-mono text-xs text-fg">{`VITE_NEON_AUTH_URL=https://<ep>.neonauth.<region>.aws.neon.tech/neondb/auth
-VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v1`}</pre>
-          <p className="mt-3 text-xs text-error">
-            Never put your <code className="font-mono">postgresql://</code> connection string or
-            database password in any <code className="font-mono">VITE_</code> variable.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const [busy, setBusy] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!isOnline) {
-      setError('You are offline. Connect to the internet to sign in.');
-      return;
-    }
+
     const cleanEmail = email.trim().toLowerCase();
-    if (allowedEmail && cleanEmail !== allowedEmail) {
-      setError('This account is not authorized to access this personal tracker.');
+    if (!cleanEmail || !password) {
+      setError('Please enter your email and password.');
       return;
     }
 
     setBusy(true);
     try {
-      const client = getNeonClient();
-      if (mode === 'signin') {
-        const res = await client.auth.signIn.email({ email: cleanEmail, password });
-        if (res.error) {
-          setError(res.error.message || 'Sign-in failed. Check your email and password.');
-          return;
-        }
-      } else {
-        const res = await client.auth.signUp.email({
-          email: cleanEmail,
-          password,
-          name: name.trim() || 'Owner',
-        });
-        if (res.error) {
-          setError(res.error.message || 'Sign-up failed. Public sign-ups may be disabled.');
-          return;
-        }
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email: cleanEmail, password }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        email?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.authenticated) {
+        setError(data.error || 'Invalid email or password.');
+        return;
       }
-      onAuthenticated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication error.');
+
+      onAuthenticated(data.email || cleanEmail);
+    } catch {
+      setError('Could not reach the login server. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -88,92 +56,40 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
         <div className="space-y-1.5">
           <BrandLockup />
           <p className="text-xs text-fg-muted">
-            Private single-user finance tracker
+            Personal monthly expense &amp; investment tracker
           </p>
         </div>
 
-        {!isOnline && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-accent-bar bg-bg px-3 py-2 text-xs text-invest">
-            <WifiOff className="h-4 w-4 shrink-0" />
-            You are offline. Reconnect to sign in.
-          </div>
-        )}
-
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-border bg-bg p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signin');
-              setError('');
-            }}
-            className={`min-h-[44px] rounded-md text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
-              mode === 'signin'
-                ? 'bg-primary text-primary-fg'
-                : 'text-fg-muted hover:text-fg'
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signup');
-              setError('');
-            }}
-            className={`min-h-[44px] rounded-md text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
-              mode === 'signup'
-                ? 'bg-primary text-primary-fg'
-                : 'text-fg-muted hover:text-fg'
-            }`}
-          >
-            First-time setup
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          {mode === 'signup' && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">
-                Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
-              />
-            </div>
-          )}
-
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">
+            <label htmlFor="auth-email" className="block text-xs font-medium text-fg-muted">
               Email
             </label>
             <input
+              id="auth-email"
               type="email"
               required
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
+              className="input-flat mt-1 w-full px-3 text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">
+            <label htmlFor="auth-password" className="block text-xs font-medium text-fg-muted">
               Password
             </label>
             <input
+              id="auth-password"
               type="password"
               required
-              minLength={8}
-              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
+              className="input-flat mt-1 w-full px-3 text-sm"
             />
           </div>
 
@@ -185,27 +101,18 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
 
           <button
             type="submit"
-            disabled={busy || !isOnline}
-            className="btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm"
+            disabled={busy}
+            className="btn-primary inline-flex w-full items-center justify-center gap-2 px-4 text-sm"
           >
-            {mode === 'signin' ? (
-              <>
-                <LogIn className="h-4 w-4" />
-                {busy ? 'Signing in…' : 'Sign in'}
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-4 w-4" />
-                {busy ? 'Creating account…' : 'Create my account'}
-              </>
-            )}
+            <LogIn className="h-4 w-4" />
+            {busy ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs leading-relaxed text-fg-muted">
-          Secured with Neon Auth &amp; Postgres Row Level Security. After creating your account,
-          disable public sign-ups in Neon Auth.
-        </p>
+        <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-fg-muted">
+          <Lock className="h-3 w-3" />
+          <span>Data saved locally in your browser</span>
+        </div>
       </div>
     </div>
   );

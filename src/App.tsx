@@ -6,18 +6,7 @@ import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_CATEGORIES,
   DEFAULT_INVESTMENTS,
-  DEFAULT_SETTINGS,
-  getCategoryDirection,
 } from './data/defaults';
-import {
-  clearAllRemoteData,
-  deleteAllRemoteTransactions,
-  deleteRemoteTransaction,
-  replaceRemoteCategories,
-  saveRemoteSettings,
-  upsertRemoteTransactions,
-  type RemoteUserData,
-} from './lib/neonRepo';
 import { HomePage } from './pages/HomePage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { MonthlyEntryPage } from './pages/MonthlyEntryPage';
@@ -56,8 +45,7 @@ import {
 
 const LEDGER_WIPE_KEY = 'kotak-ledger-ledger-wipe-v1';
 
-function readLedgerWipeFlag(cloudSession?: CloudSessionProps): boolean {
-  if (cloudSession) return cloudSession.initialData.ledgerWipeV1;
+function readLedgerWipeFlag(): boolean {
   try {
     return localStorage.getItem(LEDGER_WIPE_KEY) === '1';
   } catch {
@@ -65,42 +53,28 @@ function readLedgerWipeFlag(cloudSession?: CloudSessionProps): boolean {
   }
 }
 
-export interface CloudSessionProps {
-  userId: string;
+export interface AccountSessionProps {
   email: string;
-  initialData: RemoteUserData;
-  isOnline: boolean;
-  onSignOut: () => void | Promise<void>;
-  onSyncError: (message: string) => void;
-  onClearSyncError: () => void;
-  onRefresh: () => void | Promise<void>;
+  onSignOut: () => void;
 }
 
 interface AppProps {
-  cloudSession?: CloudSessionProps;
+  accountSession?: AccountSessionProps;
 }
 
-export function App({ cloudSession }: AppProps = {}) {
-  const isCloud = Boolean(cloudSession);
-
-  const ledgerWipeDoneRef = useRef<boolean>(readLedgerWipeFlag(cloudSession));
+export function App({ accountSession }: AppProps = {}) {
+  const ledgerWipeDoneRef = useRef<boolean>(readLedgerWipeFlag());
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
     // One-time wipe: legacy monthly totals are dropped for the ledger model.
-    if (!readLedgerWipeFlag(cloudSession)) return [];
-    return cloudSession
-      ? cloudSession.initialData.transactions
-      : loadTransactions();
+    if (!readLedgerWipeFlag()) return [];
+    return loadTransactions();
   });
-  const [categories, setCategories] = useState<CategoryDef[]>(() =>
-    cloudSession ? cloudSession.initialData.categories : loadCategories()
-  );
+  const [categories, setCategories] = useState<CategoryDef[]>(() => loadCategories());
   const [investments, setInvestments] = useState<InvestmentHolding[]>(() =>
-    cloudSession ? cloudSession.initialData.investments : loadInvestments()
+    loadInvestments()
   );
-  const [settings, setSettings] = useState<AppSettings>(() =>
-    cloudSession ? cloudSession.initialData.settings : loadSettings()
-  );
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
 
   useEffect(() => {
     setNumberFormatLocale(settings.numberFormat ?? 'en-IN');
@@ -113,7 +87,7 @@ export function App({ cloudSession }: AppProps = {}) {
   const [monthlyDirty, setMonthlyDirty] = useState(false);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
-    const txs = cloudSession ? cloudSession.initialData.transactions : loadTransactions();
+    const txs = loadTransactions();
     if (txs.length === 0) return 'ALL';
     const months = Array.from(new Set(txs.map((t) => t.monthKey))).sort((a, b) =>
       b.localeCompare(a)
@@ -176,77 +150,16 @@ export function App({ cloudSession }: AppProps = {}) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [monthlyDirty]);
 
-  const runCloudSync = useCallback(
-    (op: () => Promise<void>, errorContext: string) => {
-      if (!cloudSession) return;
-      if (!cloudSession.isOnline) {
-        const msg = 'You are offline. Reconnect to sync changes to Neon Postgres.';
-        cloudSession.onSyncError(msg);
-        addToast('Offline', msg, 'warning');
-        return;
-      }
-      void op()
-        .then(() => {
-          cloudSession.onClearSyncError();
-        })
-        .catch((err) => {
-          const detail = err instanceof Error ? err.message : String(err);
-          const msg = `${errorContext}: ${detail}`;
-          cloudSession.onSyncError(msg);
-          addToast('Sync error', msg, 'error');
-        });
-    },
-    [cloudSession, addToast]
-  );
-
-  const saveExtraToCloud = useCallback(
-    (
-      nextSettings: AppSettings,
-      nextInvestments: InvestmentHolding[],
-      nextCategories: CategoryDef[]
-    ) => {
-      if (!cloudSession) return;
-      const hiddenCategoryIds = nextCategories.filter((c) => c.hidden).map((c) => c.id);
-      const excludeFromSpendCategoryIds = nextCategories
-        .filter((c) => c.excludeFromSpend)
-        .map((c) => c.id);
-      const categoryDirections: Record<string, TransactionType> = {};
-      for (const c of nextCategories) {
-        categoryDirections[c.id] = getCategoryDirection(c);
-      }
-      runCloudSync(
-        () =>
-          saveRemoteSettings(
-            cloudSession.userId,
-            nextSettings,
-            {
-              investments: nextInvestments,
-              hiddenCategoryIds,
-              excludeFromSpendCategoryIds,
-              includeWealthInSpent: nextSettings.includeWealthInSpent === true,
-              categoryDirections,
-              ledgerWipeV1: ledgerWipeDoneRef.current || undefined,
-              fixedBillCategoryIds: nextSettings.fixedBillCategoryIds,
-            },
-            cloudSession.initialData.localMigratedAt ?? null
-          ),
-        'Failed to save settings'
-      );
-    },
-    [cloudSession, runCloudSync]
-  );
-
   const handleUpdateSettings = useCallback(
     (patch: Partial<AppSettings>) => {
       const nextSettings: AppSettings = { ...settings, ...patch };
       setSettings(nextSettings);
-      if (!isCloud) saveSettings(nextSettings);
-      saveExtraToCloud(nextSettings, investments, categories);
+      saveSettings(nextSettings);
       if (patch.numberFormat !== undefined) {
         setNumberFormatLocale(patch.numberFormat);
       }
     },
-    [settings, isCloud, saveExtraToCloud, investments, categories]
+    [settings]
   );
 
   const handleUpdateFixedBills = useCallback(
@@ -256,22 +169,22 @@ export function App({ cloudSession }: AppProps = {}) {
     [handleUpdateSettings]
   );
 
-  // Persist to localStorage in offline/local mode
+  // Persist to localStorage
   useEffect(() => {
-    if (!isCloud) saveTransactions(transactions);
-  }, [transactions, isCloud]);
+    saveTransactions(transactions);
+  }, [transactions]);
 
   useEffect(() => {
-    if (!isCloud) saveCategories(categories);
-  }, [categories, isCloud]);
+    saveCategories(categories);
+  }, [categories]);
 
   useEffect(() => {
-    if (!isCloud) saveInvestments(investments);
-  }, [investments, isCloud]);
+    saveInvestments(investments);
+  }, [investments]);
 
   useEffect(() => {
-    if (!isCloud) saveSettings(settings);
-  }, [settings, isCloud]);
+    saveSettings(settings);
+  }, [settings]);
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -289,9 +202,6 @@ export function App({ cloudSession }: AppProps = {}) {
     ) => {
       const nowIso = new Date().toISOString();
       const isMonthlyTx = (tx: Transaction) => tx.id.startsWith('monthly|');
-      const existingMonthIds = transactions
-        .filter((tx) => tx.monthKey === monthKey && isMonthlyTx(tx))
-        .map((tx) => tx.id);
 
       const newMonthTxs: Transaction[] = entries.map((entry) => ({
         id: `monthly|${monthKey}|${entry.category}`,
@@ -303,29 +213,15 @@ export function App({ cloudSession }: AppProps = {}) {
         createdAt: nowIso,
       }));
 
-      const newIds = new Set(newMonthTxs.map((tx) => tx.id));
-      const removedIds = existingMonthIds.filter((id) => !newIds.has(id));
-
       setTransactions((prev) => [
         ...prev.filter((tx) => !(tx.monthKey === monthKey && isMonthlyTx(tx))),
         ...newMonthTxs,
       ]);
       setSelectedMonth(monthKey);
 
-      if (cloudSession) {
-        runCloudSync(async () => {
-          if (newMonthTxs.length > 0) {
-            await upsertRemoteTransactions(cloudSession.userId, newMonthTxs);
-          }
-          for (const id of removedIds) {
-            await deleteRemoteTransaction(cloudSession.userId, id);
-          }
-        }, 'Failed to save month');
-      }
-
       addToast('Month saved', `Saved ${entries.length} entries for ${monthKey}.`);
     },
-    [transactions, cloudSession, runCloudSync, addToast]
+    [addToast]
   );
 
   // One-time wipe: clear legacy monthly totals when the ledger model shipped.
@@ -341,34 +237,6 @@ export function App({ cloudSession }: AppProps = {}) {
       localStorage.setItem(LEDGER_WIPE_KEY, '1');
     } catch {
       /* ignore */
-    }
-
-    if (cloudSession) {
-      const hiddenCategoryIds = categories.filter((c) => c.hidden).map((c) => c.id);
-      const excludeFromSpendCategoryIds = categories
-        .filter((c) => c.excludeFromSpend)
-        .map((c) => c.id);
-      const categoryDirections: Record<string, TransactionType> = {};
-      for (const c of categories) {
-        categoryDirections[c.id] = getCategoryDirection(c);
-      }
-      runCloudSync(async () => {
-        await deleteAllRemoteTransactions(cloudSession.userId);
-        await saveRemoteSettings(
-          cloudSession.userId,
-          settings,
-          {
-            investments,
-            hiddenCategoryIds,
-            excludeFromSpendCategoryIds,
-            includeWealthInSpent: settings.includeWealthInSpent === true,
-            categoryDirections,
-            ledgerWipeV1: true,
-            fixedBillCategoryIds: settings.fixedBillCategoryIds,
-          },
-          cloudSession.initialData.localMigratedAt ?? null
-        );
-      }, 'Failed to clear old monthly totals');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -393,10 +261,9 @@ export function App({ cloudSession }: AppProps = {}) {
       };
       const next = [...investments, newItem];
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Investment added', name);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   const handleUpdateInvestment = useCallback(
@@ -410,10 +277,9 @@ export function App({ cloudSession }: AppProps = {}) {
         item.id === id ? { ...item, name, amount, ...extra } : item
       );
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Investment updated', name);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   const handleDeleteInvestment = useCallback(
@@ -421,10 +287,9 @@ export function App({ cloudSession }: AppProps = {}) {
       const target = investments.find((i) => i.id === id);
       const next = investments.filter((item) => item.id !== id);
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Investment removed', target?.name);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   const handleAddContribution = useCallback(
@@ -447,10 +312,9 @@ export function App({ cloudSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Contribution added', `${target.name} +${formatINR(amount, { noDecimals: true })}`);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   const handleUpdateContribution = useCallback(
@@ -479,10 +343,9 @@ export function App({ cloudSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Contribution updated', target.name);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   const handleDeleteContribution = useCallback(
@@ -502,10 +365,9 @@ export function App({ cloudSession }: AppProps = {}) {
           : item
       );
       setInvestments(next);
-      saveExtraToCloud(settings, next, categories);
       addToast('Contribution removed', target.name);
     },
-    [investments, settings, categories, saveExtraToCloud, addToast]
+    [investments, addToast]
   );
 
   // Sync an investment amount into a month's "Investments" spending category
@@ -531,14 +393,8 @@ export function App({ cloudSession }: AppProps = {}) {
         ...prev.filter((tx) => tx.id !== txId),
         nextTx,
       ]);
-      if (cloudSession) {
-        runCloudSync(
-          () => upsertRemoteTransactions(cloudSession.userId, [nextTx]),
-          'Failed to sync investment to month'
-        );
-      }
     },
-    [categories, transactions, cloudSession, runCloudSync]
+    [categories, transactions]
   );
 
   // Categories actions (add, rename, hide without losing old data)
@@ -559,15 +415,9 @@ export function App({ cloudSession }: AppProps = {}) {
       };
       const nextCats = [...categories, nextCat];
       setCategories(nextCats);
-      if (cloudSession) {
-        runCloudSync(
-          () => replaceRemoteCategories(cloudSession.userId, nextCats),
-          'Failed to save category'
-        );
-      }
       addToast('Category added', trimmed);
     },
-    [categories, cloudSession, runCloudSync, addToast]
+    [categories, addToast]
   );
 
   const handleRenameCategory = useCallback(
@@ -581,31 +431,19 @@ export function App({ cloudSession }: AppProps = {}) {
       const nextCats = categories.map((c) =>
         c.id === categoryId ? { ...c, name: trimmed } : c
       );
-      const updatedTxs: Transaction[] = [];
       const nextTxs = transactions.map((tx) => {
         if (tx.category !== oldName) return tx;
-        const updated: Transaction = {
+        return {
           ...tx,
           category: trimmed,
         };
-        updatedTxs.push(updated);
-        return updated;
       });
 
       setCategories(nextCats);
       setTransactions(nextTxs);
-
-      if (cloudSession) {
-        runCloudSync(async () => {
-          await replaceRemoteCategories(cloudSession.userId, nextCats);
-          if (updatedTxs.length > 0) {
-            await upsertRemoteTransactions(cloudSession.userId, updatedTxs);
-          }
-        }, 'Failed to rename category');
-      }
       addToast('Category renamed', `${oldName} → ${trimmed}`);
     },
-    [categories, transactions, cloudSession, runCloudSync, addToast]
+    [categories, transactions, addToast]
   );
 
   const handleToggleHideCategory = useCallback(
@@ -616,14 +454,13 @@ export function App({ cloudSession }: AppProps = {}) {
         c.id === categoryId ? { ...c, hidden: !c.hidden } : c
       );
       setCategories(nextCats);
-      saveExtraToCloud(settings, investments, nextCats);
       addToast(
         target.hidden ? 'Category shown' : 'Category hidden',
         target.name,
         'info'
       );
     },
-    [categories, settings, investments, saveExtraToCloud, addToast]
+    [categories, addToast]
   );
 
   const handleUpdateCategoryColor = useCallback(
@@ -633,14 +470,8 @@ export function App({ cloudSession }: AppProps = {}) {
         c.id === categoryId ? { ...c, color } : c
       );
       setCategories(nextCats);
-      if (cloudSession) {
-        runCloudSync(
-          () => replaceRemoteCategories(cloudSession.userId, nextCats),
-          'Failed to update category color'
-        );
-      }
     },
-    [categories, cloudSession, runCloudSync]
+    [categories]
   );
 
   const handleToggleCategoryExcludeFromSpend = useCallback(
@@ -653,7 +484,6 @@ export function App({ cloudSession }: AppProps = {}) {
           : c
       );
       setCategories(nextCats);
-      saveExtraToCloud(settings, investments, nextCats);
       addToast(
         target.excludeFromSpend
           ? 'Counts as spending'
@@ -662,7 +492,7 @@ export function App({ cloudSession }: AppProps = {}) {
         'info'
       );
     },
-    [categories, settings, investments, saveExtraToCloud, addToast]
+    [categories, addToast]
   );
 
   const handleReorderCategory = useCallback(
@@ -675,14 +505,8 @@ export function App({ cloudSession }: AppProps = {}) {
       const [moved] = nextCats.splice(idx, 1);
       nextCats.splice(targetIdx, 0, moved);
       setCategories(nextCats);
-      if (cloudSession) {
-        runCloudSync(
-          () => replaceRemoteCategories(cloudSession.userId, nextCats),
-          'Failed to reorder categories'
-        );
-      }
     },
-    [categories, cloudSession, runCloudSync]
+    [categories]
   );
 
   // Export / Import / Reset
@@ -830,35 +654,9 @@ export function App({ cloudSession }: AppProps = {}) {
       );
       setSelectedMonth(months[0] ?? 'ALL');
 
-      if (cloudSession) {
-        const hiddenCategoryIds = nextCats.filter((c) => c.hidden).map((c) => c.id);
-        const excludeFromSpendCategoryIds = nextCats
-          .filter((c) => c.excludeFromSpend)
-          .map((c) => c.id);
-        runCloudSync(async () => {
-          await clearAllRemoteData(cloudSession.userId);
-          await replaceRemoteCategories(cloudSession.userId, nextCats);
-          if (nextTxs.length > 0) {
-            await upsertRemoteTransactions(cloudSession.userId, nextTxs);
-          }
-          await saveRemoteSettings(
-            cloudSession.userId,
-            settings,
-            {
-              investments: nextInvs,
-              hiddenCategoryIds,
-              excludeFromSpendCategoryIds,
-              includeWealthInSpent: settings.includeWealthInSpent === true,
-              fixedBillCategoryIds: settings.fixedBillCategoryIds,
-            },
-            cloudSession.initialData.localMigratedAt ?? null
-          );
-        }, 'Failed to import data');
-      }
-
       addToast('Data imported', `Loaded ${nextTxs.length} entries.`);
     },
-    [categories, investments, settings, cloudSession, runCloudSync, addToast]
+    [categories, investments, addToast]
   );
 
   const handleLoadDemoData = useCallback(() => {
@@ -872,32 +670,8 @@ export function App({ cloudSession }: AppProps = {}) {
     setSelectedMonth(months[0] ?? 'ALL');
     setDemoConfirmOpen(false);
 
-    if (cloudSession) {
-      const hiddenCategoryIds = categories.filter((c) => c.hidden).map((c) => c.id);
-      const excludeFromSpendCategoryIds = categories
-        .filter((c) => c.excludeFromSpend)
-        .map((c) => c.id);
-      runCloudSync(async () => {
-        await clearAllRemoteData(cloudSession.userId);
-        await replaceRemoteCategories(cloudSession.userId, categories);
-        await upsertRemoteTransactions(cloudSession.userId, demoTxs);
-        await saveRemoteSettings(
-          cloudSession.userId,
-          settings,
-          {
-            investments: demoInvs,
-            hiddenCategoryIds,
-            excludeFromSpendCategoryIds,
-            includeWealthInSpent: settings.includeWealthInSpent === true,
-            fixedBillCategoryIds: settings.fixedBillCategoryIds,
-          },
-          cloudSession.initialData.localMigratedAt ?? null
-        );
-      }, 'Failed to load demo data');
-    }
-
     addToast('Demo data loaded', '3 months of sample entries added.');
-  }, [categories, settings, cloudSession, runCloudSync, addToast]);
+  }, [addToast]);
 
   const handleConfirmReset = useCallback(() => {
     setTransactions([]);
@@ -906,34 +680,17 @@ export function App({ cloudSession }: AppProps = {}) {
     setSelectedMonth('ALL');
     setResetConfirmOpen(false);
 
-    if (cloudSession) {
-      runCloudSync(async () => {
-        await clearAllRemoteData(cloudSession.userId);
-        await replaceRemoteCategories(cloudSession.userId, DEFAULT_CATEGORIES);
-        await saveRemoteSettings(
-          cloudSession.userId,
-          DEFAULT_SETTINGS,
-          { investments: DEFAULT_INVESTMENTS, hiddenCategoryIds: [] },
-          null
-        );
-      }, 'Failed to reset cloud data');
-    } else {
-      clearAllStoredData();
-    }
+    clearAllStoredData();
 
     addToast('Data reset', 'All monthly entries cleared.', 'info');
-  }, [cloudSession, runCloudSync, addToast]);
+  }, [addToast]);
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="min-h-screen bg-transparent text-fg">
       <ResponsiveShell
         activePage={activePage}
         onNavigate={navigate}
-        cloudSession={
-          cloudSession
-            ? { email: cloudSession.email, onSignOut: cloudSession.onSignOut }
-            : undefined
-        }
+        cloudSession={accountSession}
       >
         <div key={activePage} className="page-enter">
           {activePage === 'home' && (
@@ -990,8 +747,8 @@ export function App({ cloudSession }: AppProps = {}) {
             onUpdateSettings={handleUpdateSettings}
             fixedBillCategoryIds={settings.fixedBillCategoryIds}
             onUpdateFixedBills={handleUpdateFixedBills}
-            cloudEmail={cloudSession?.email}
-            onSignOut={cloudSession?.onSignOut}
+            cloudEmail={accountSession?.email}
+            onSignOut={accountSession?.onSignOut}
             onExportInvestmentsJSON={handleExportInvestmentsJSON}
             onExportInvestmentsCSV={handleExportInvestmentsCSV}
             onReorderCategory={handleReorderCategory}
