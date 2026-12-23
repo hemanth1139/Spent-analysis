@@ -1,5 +1,14 @@
-import { BarChart3, Layers, PieChart, TrendingUp, Wallet } from 'lucide-react';
-import { useMemo } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BarChart3,
+  ChevronDown,
+  Layers,
+  PieChart,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import { useMemo, useRef } from 'react';
 import { CountUpNumber } from '../components/ui/CountUpNumber';
 import {
   Bar,
@@ -106,6 +115,7 @@ export function HomePage({
   onGoToAddSpending,
 }: HomePageProps) {
   const currentMonth = getTodayISO().slice(0, 7);
+  const monthSelectRef = useRef<HTMLSelectElement>(null);
 
   const monthOptions = useMemo(() => {
     const set = new Set<string>(availableMonths);
@@ -273,19 +283,26 @@ export function HomePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <select
-            aria-label="Select month"
-            value={selectedMonth}
-            onChange={(e) => onChangeMonth(e.target.value)}
-            className="input-flat px-3 text-base"
-          >
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>
-                {formatMonthLabel(m)}
-              </option>
-            ))}
-            <option value="ALL">All time</option>
-          </select>
+          <div className="relative">
+            <select
+              ref={monthSelectRef}
+              aria-label="Select month"
+              value={selectedMonth}
+              onChange={(e) => onChangeMonth(e.target.value)}
+              className="min-h-[44px] appearance-none rounded-lg border border-border bg-surface pl-3.5 pr-9 text-sm font-medium text-fg transition-colors duration-150 hover:border-input-border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            >
+              {monthOptions.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthLabel(m)}
+                </option>
+              ))}
+              <option value="ALL">All time</option>
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+            />
+          </div>
 
           <button
             type="button"
@@ -301,38 +318,74 @@ export function HomePage({
       {/* Row 1: Four equal cards: Received, Spent, Balance, Invested */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="card-flat p-4 sm:p-5 lg:p-6">
-          <p className="text-sm font-medium text-fg-muted">Received</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-[#3B6FB6]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-fg-muted">Received</p>
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3B6FB6]/10 text-[#3B6FB6]">
+              <ArrowDownLeft className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[36px] xl:text-[40px] font-bold leading-tight text-[#3B6FB6]">
             <CountUpNumber value={totalReceived} durationMs={600} />
           </p>
+          <p className="mt-1.5 text-xs text-fg-muted">
+            {selectedMonth === 'ALL' ? 'All-time inflows' : 'This month'}
+          </p>
         </div>
 
         <div className="card-flat p-4 sm:p-5 lg:p-6">
-          <p className="text-sm font-medium text-fg-muted">Spent</p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-primary">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-fg-muted">Spent</p>
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fg/8 text-fg">
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[36px] xl:text-[40px] font-bold leading-tight text-fg">
             <CountUpNumber value={totalSpent} durationMs={600} />
           </p>
+          <p className="mt-1.5 text-xs text-fg-muted">
+            {selectedMonth === 'ALL' ? 'All-time outflows' : 'This month'}
+          </p>
         </div>
 
         <div className="card-flat p-4 sm:p-5 lg:p-6">
-          <p className="text-sm font-medium text-fg-muted">
-            {isOverspent ? 'Overspent' : 'Balance'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-fg-muted">
+              {isOverspent ? 'Overspent' : 'Balance'}
+            </p>
+            <span
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                isOverspent
+                  ? 'bg-error/10 text-error'
+                  : 'bg-primary/10 text-primary'
+              }`}
+            >
+              <Wallet className="h-4 w-4" />
+            </span>
+          </div>
           <p
-            className={`mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight ${
-              isOverspent ? 'text-error' : 'text-fg'
+            className={`mt-2 text-[21px] sm:text-2xl lg:text-[36px] xl:text-[40px] font-bold leading-tight ${
+              isOverspent ? 'text-error' : 'text-primary'
             }`}
           >
             <CountUpNumber value={Math.abs(balance)} durationMs={600} />
           </p>
+          <p className="mt-1.5 text-xs text-fg-muted">
+            {isOverspent ? 'Above received' : 'Net saved'}
+          </p>
         </div>
 
         <div className="card-flat p-4 sm:p-5 lg:p-6">
-          <p className="text-sm font-medium text-fg-muted">
-            {selectedMonth === 'ALL' ? 'Invested (all time)' : 'Invested'}
-          </p>
-          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight text-invest">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-fg-muted">Invested</p>
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-invest/10 text-invest">
+              <TrendingUp className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[36px] xl:text-[40px] font-bold leading-tight text-invest">
             <CountUpNumber value={periodInvested} durationMs={600} />
+          </p>
+          <p className="mt-1.5 text-xs text-fg-muted">
+            {selectedMonth === 'ALL' ? 'All-time total' : 'Added this month'}
           </p>
         </div>
       </div>
@@ -345,7 +398,7 @@ export function HomePage({
           </h2>
 
           {!hasAny6MData ? (
-            <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
               <BarChart3 className="h-9 w-9 text-fg-muted/35" />
               <p className="max-w-[260px] text-sm text-fg-muted">
                 No received or spent amounts in this 6-month window.
@@ -414,23 +467,27 @@ export function HomePage({
           </h2>
 
           {selectedMonth === 'ALL' ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
               <PieChart className="h-9 w-9 text-fg-muted/35" />
-              <p className="max-w-[260px] text-sm text-fg-muted">
-                Pick a month above to see monthly spending by category.
+              <p className="max-w-[240px] text-sm text-fg-muted">
+                {transactions.length > 0
+                  ? 'Pick a month above to see monthly spending by category.'
+                  : 'Log an entry or pick a month above to break down spending.'}
               </p>
-              <button
-                type="button"
-                onClick={onGoToAddSpending}
-                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
-              >
-                Log your first entry →
-              </button>
+              {transactions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => monthSelectRef.current?.focus()}
+                  className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  Select a month ↑
+                </button>
+              )}
             </div>
           ) : selectedCategoryTotals.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+            <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center gap-2.5 py-6 text-center">
               <PieChart className="h-9 w-9 text-fg-muted/35" />
-              <p className="max-w-[260px] text-sm text-fg-muted">
+              <p className="max-w-[240px] text-sm text-fg-muted">
                 No spending recorded for {formatMonthLabel(selectedMonth)}.
               </p>
               <button
@@ -438,7 +495,7 @@ export function HomePage({
                 onClick={onGoToAddSpending}
                 className="text-sm font-semibold text-primary hover:underline cursor-pointer"
               >
-                Log your first entry →
+                Log an entry →
               </button>
             </div>
           ) : (

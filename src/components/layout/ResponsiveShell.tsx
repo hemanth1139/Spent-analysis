@@ -122,7 +122,14 @@ export function ResponsiveShell({
   };
 
   const userInitial = cloudSession?.email?.trim().charAt(0).toUpperCase() || 'R';
-  const accountLabel = cloudSession?.email ?? 'Account';
+  const displayName = (() => {
+    const email = cloudSession?.email?.trim();
+    if (!email) return 'Account';
+    const local = email.split('@')[0] ?? email;
+    const cleaned = local.replace(/\d+$/g, '').replace(/[._-]+/g, ' ').trim();
+    const base = cleaned || local;
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  })();
 
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-fg">
@@ -133,14 +140,14 @@ export function ResponsiveShell({
           sidebarExpanded ? 'w-[250px]' : 'w-[80px]'
         }`}
       >
-        {/* Top: Logo on white tile + RupeeLog + Collapse button */}
-        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+        {/* Top: Logo on white tile + RupeeLog (pure Logo -> Nav Icons) */}
+        <div className="px-4 pt-5 pb-4">
           <button
             type="button"
             onClick={() => onNavigate('home')}
             aria-label="RupeeLog Home"
-            className={`group flex min-h-[44px] items-center gap-2.5 overflow-hidden text-left ${
-              sidebarExpanded ? 'min-w-0 flex-1' : 'mx-auto'
+            className={`group flex min-h-[44px] w-full items-center gap-2.5 overflow-hidden text-left ${
+              sidebarExpanded ? '' : 'justify-center'
             }`}
           >
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-xs">
@@ -159,36 +166,7 @@ export function ResponsiveShell({
               </span>
             )}
           </button>
-
-          {sidebarExpanded && (
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-expanded={sidebarExpanded}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white active:scale-95 motion-reduce:transition-none"
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
-          )}
         </div>
-
-        {/* Expand button when collapsed */}
-        {!sidebarExpanded && (
-          <div className="flex justify-center pb-3">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-expanded={sidebarExpanded}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="inline-flex h-9 w-11 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white active:scale-95 motion-reduce:transition-none"
-            >
-              <PanelLeftOpen className="h-4 w-4" />
-            </button>
-          </div>
-        )}
 
         {/* Middle: Navigation Items with Sliding White Active Pill */}
         <nav aria-label="Main navigation" className="flex-1 px-3 py-2">
@@ -254,17 +232,47 @@ export function ResponsiveShell({
           </div>
         </nav>
 
-        {/* Bottom: User Profile */}
+        {/* Bottom: Collapse/Expand control + User Profile */}
         <div
           ref={desktopAccountRef}
-          className="relative border-t border-white/15 p-3"
+          className="relative border-t border-white/15 p-3 space-y-1.5"
         >
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-expanded={sidebarExpanded}
+            aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            className={`group relative flex h-10 w-full items-center gap-3 rounded-xl px-2 text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white active:scale-[0.98] motion-reduce:transition-none ${
+              sidebarExpanded ? 'justify-start' : 'justify-center px-0'
+            }`}
+          >
+            {sidebarExpanded ? (
+              <PanelLeftClose className="h-4 w-4 shrink-0" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4 shrink-0" />
+            )}
+            {sidebarExpanded && (
+              <span className="text-xs font-medium whitespace-nowrap">
+                Collapse sidebar
+              </span>
+            )}
+            {!sidebarExpanded && (
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-fg opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+              >
+                Expand sidebar
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setAccountMenuOpen((prev) => !prev)}
             aria-label="Account menu"
             aria-expanded={accountMenuOpen}
-            className={`flex h-11 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors duration-150 hover:bg-white/10 motion-reduce:transition-none ${
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 hover:bg-white/10 motion-reduce:transition-none ${
               sidebarExpanded ? 'justify-start' : 'justify-center px-0'
             }`}
           >
@@ -273,9 +281,14 @@ export function ResponsiveShell({
             </span>
             {sidebarExpanded && (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-white/90">
-                  {accountLabel}
+                <span className="block truncate text-sm font-semibold text-white leading-tight">
+                  {displayName}
                 </span>
+                {cloudSession?.email && (
+                  <span className="block truncate text-[11px] text-white/60 leading-tight mt-0.5">
+                    {cloudSession.email}
+                  </span>
+                )}
               </span>
             )}
           </button>
@@ -397,12 +410,13 @@ export function ResponsiveShell({
       </header>
 
       {/* Main Content Wrapper: moves smoothly with sidebar on lg+ so content never sits underneath it */}
+      {/* Main Content Wrapper: moves smoothly with sidebar on lg+ with min-w-0 so content never clips */}
       <div
-        className={`flex flex-1 flex-col transition-[padding-left] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`flex min-w-0 w-full flex-1 flex-col overflow-x-hidden transition-[padding-left] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           sidebarExpanded ? 'lg:pl-[282px]' : 'lg:pl-[112px]'
         }`}
       >
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 pb-28 sm:px-6 lg:pr-6 lg:pl-0 lg:py-6 lg:pb-12">
+        <main className="mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 py-6 pb-28 sm:px-6 lg:pr-6 lg:pl-0 lg:py-6 lg:pb-12">
           {children}
         </main>
       </div>
