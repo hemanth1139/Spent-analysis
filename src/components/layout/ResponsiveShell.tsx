@@ -93,60 +93,62 @@ export function ResponsiveShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-fg">
-      {/* Floating Rounded Navbar (Fixed while scrolling) */}
-      <header className="fixed left-4 right-4 top-3 z-40 mx-auto max-w-[1800px] sm:left-8 sm:right-8 md:top-4">
-        <div className="flex h-14 items-center justify-between rounded-full border border-border bg-surface/85 px-3 shadow-[0_8px_24px_-8px_rgba(20,35,28,0.08)] backdrop-blur-md sm:px-4 md:h-16">
-          {/* Left: Brand */}
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full pl-1 pr-2 text-left"
-          >
-            <AppLogo className="h-8 w-8 shrink-0" />
-            <span className="text-lg font-bold text-fg">RupeeLog</span>
-          </button>
-
-          {/* Centre: Desktop Nav Pill with sliding #0F5C45 active pill (md+) */}
-          <nav
-            aria-label="Main navigation"
-            className="hidden items-center md:flex"
-          >
-            <div
-              ref={navRef}
-              className="relative flex items-center gap-1 rounded-full bg-[#EDF1EE] p-1"
+      {/* Full-bleed Sticky Top Bar (Desktop & Mobile) */}
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-surface/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 md:h-16 md:px-6">
+          {/* Left group: Brand + Desktop Nav Pill */}
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full pr-2 text-left"
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-1 rounded-full bg-primary transition-[left,width,opacity] duration-250 ease-out motion-reduce:transition-none"
-                style={{
-                  left: pillStyle.left,
-                  width: pillStyle.width,
-                  opacity: pillStyle.visible ? 1 : 0,
-                }}
-              />
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activePage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    ref={(el) => {
-                      tabRefs.current[item.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => onNavigate(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-250 motion-reduce:transition-none ${
-                      isActive ? 'text-white' : 'text-fg-muted hover:text-fg'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" strokeWidth={2} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
+              <AppLogo className="h-8 w-8 shrink-0" />
+              <span className="text-lg font-bold text-fg">RupeeLog</span>
+            </button>
+
+            {/* Desktop Nav Pill with sliding #0F5C45 active pill (md+) */}
+            <nav
+              aria-label="Main navigation"
+              className="hidden items-center md:flex"
+            >
+              <div
+                ref={navRef}
+                className="relative flex items-center gap-1 rounded-full bg-[#EDF1EE] p-1"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-1 rounded-full bg-primary transition-[left,width,opacity] duration-250 ease-out motion-reduce:transition-none"
+                  style={{
+                    left: pillStyle.left,
+                    width: pillStyle.width,
+                    opacity: pillStyle.visible ? 1 : 0,
+                  }}
+                />
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activePage === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        tabRefs.current[item.id] = el;
+                      }}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-250 motion-reduce:transition-none ${
+                        isActive ? 'text-white' : 'text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={2} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          </div>
 
           {/* Right: Circular Account Initial Button & Dropdown */}
           <div className="relative" ref={accountMenuRef}>
@@ -209,32 +211,63 @@ export function ResponsiveShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 pt-22 pb-28 sm:px-8 md:pt-26 md:pb-12">
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 pb-28 md:px-6 md:py-8 md:pb-12">
         {children}
       </main>
 
-      {/* Mobile Floating Rounded Bottom Tab Bar (< md) */}
+      {/* Mobile Fixed Bottom Tab Bar (< md) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-3 bottom-3 z-30 md:hidden pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="grid grid-cols-3 gap-1 rounded-full border border-border bg-surface/85 p-1.5 shadow-[0_8px_24px_-8px_rgba(20,35,28,0.12)] backdrop-blur-md">
+        <div className="grid grid-cols-3 items-end px-2 py-1.5">
           {NAV_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activePage === tab.id;
+            const isCenterMonthly = tab.id === 'monthly';
+
+            if (isCenterMonthly) {
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onNavigate(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="flex min-h-[48px] flex-col items-center justify-end gap-1 px-2 py-0.5 transition-colors duration-150 motion-reduce:transition-none"
+                >
+                  <span
+                    className={`-mt-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-sm transition-transform duration-150 motion-reduce:transition-none ${
+                      isActive ? 'ring-2 ring-primary/25' : ''
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={2} />
+                  </span>
+                  <span
+                    className={`text-[11px] leading-none ${
+                      isActive
+                        ? 'font-semibold text-primary'
+                        : 'font-medium text-fg-muted'
+                    }`}
+                  >
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            }
+
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => onNavigate(tab.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-full px-2 transition-colors duration-250 motion-reduce:transition-none ${
+                className={`flex min-h-[48px] flex-col items-center justify-end gap-1 rounded-lg px-2 py-0.5 transition-colors duration-150 motion-reduce:transition-none ${
                   isActive
-                    ? 'bg-primary font-semibold text-white'
+                    ? 'font-semibold text-primary'
                     : 'font-medium text-fg-muted hover:text-fg'
                 }`}
               >
-                <Icon className="h-4 w-4" strokeWidth={2} />
+                <Icon className="h-5 w-5" strokeWidth={2} />
                 <span className="text-[11px] leading-none">{tab.label}</span>
               </button>
             );

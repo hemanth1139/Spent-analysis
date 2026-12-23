@@ -1,4 +1,4 @@
-import { Wallet } from 'lucide-react';
+import { BarChart3, Layers, PieChart, TrendingUp, Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   Bar,
@@ -298,27 +298,27 @@ export function HomePage({
       </div>
 
       {/* Row 1: Four equal cards: Received, Spent, Balance, Invested */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1200px]:grid-cols-4">
-        <div className="card-flat p-5 sm:p-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Received</p>
-          <p className="main-total mt-2 text-[#3B6FB6]">
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-[#3B6FB6]">
             {formatINR(totalReceived, { noDecimals: true })}
           </p>
         </div>
 
-        <div className="card-flat p-5 sm:p-6">
+        <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">Spent</p>
-          <p className="main-total mt-2 text-primary">
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-primary">
             {formatINR(totalSpent, { noDecimals: true })}
           </p>
         </div>
 
-        <div className="card-flat p-5 sm:p-6">
+        <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">
             {isOverspent ? 'Overspent' : 'Balance'}
           </p>
           <p
-            className={`main-total mt-2 ${
+            className={`mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums ${
               isOverspent ? 'text-error' : 'text-fg'
             }`}
           >
@@ -326,28 +326,36 @@ export function HomePage({
           </p>
         </div>
 
-        <div className="card-flat p-5 sm:p-6">
+        <div className="card-flat p-4 sm:p-5 lg:p-6">
           <p className="text-sm font-medium text-fg-muted">
             {selectedMonth === 'ALL' ? 'Invested (all time)' : 'Invested'}
           </p>
-          <p className="main-total mt-2 text-invest">
+          <p className="mt-2 text-[21px] sm:text-2xl lg:text-[40px] font-bold leading-tight tabular-nums text-invest">
             {formatINR(periodInvested, { noDecimals: true })}
           </p>
         </div>
       </div>
 
-      {/* Row 2: Chart 2 (2/3) + Spending by category (1/3) */}
-      <div className="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-3">
-        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-2">
+      {/* Row 2: Chart 2 (~65%) + Spending by category (~35%) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="card-flat flex flex-col p-5 sm:p-6 lg:col-span-8">
           <h2 className="text-lg font-semibold text-fg">
             Received and spent, last 6 months
           </h2>
 
           {!hasAny6MData ? (
-            <div className="flex min-h-[320px] flex-1 items-center justify-center text-center">
-              <p className="text-sm text-fg-muted">
+            <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <BarChart3 className="h-9 w-9 text-fg-muted/35" />
+              <p className="max-w-[260px] text-sm text-fg-muted">
                 No received or spent amounts in this 6-month window.
               </p>
+              <button
+                type="button"
+                onClick={onGoToAddSpending}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Log your first entry →
+              </button>
             </div>
           ) : (
             <div className="mt-4 min-h-[320px] h-[340px] w-full">
@@ -399,22 +407,38 @@ export function HomePage({
           )}
         </div>
 
-        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-1">
+        <div className="card-flat flex flex-col p-5 sm:p-6 lg:col-span-4">
           <h2 className="text-lg font-semibold text-fg">
             Spending by category
           </h2>
 
           {selectedMonth === 'ALL' ? (
-            <div className="flex flex-1 items-center justify-center py-10 text-center">
-              <p className="text-sm text-fg-muted">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <PieChart className="h-9 w-9 text-fg-muted/35" />
+              <p className="max-w-[260px] text-sm text-fg-muted">
                 Pick a month above to see monthly spending by category.
               </p>
+              <button
+                type="button"
+                onClick={onGoToAddSpending}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Log your first entry →
+              </button>
             </div>
           ) : selectedCategoryTotals.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center py-10 text-center">
-              <p className="text-sm text-fg-muted">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <PieChart className="h-9 w-9 text-fg-muted/35" />
+              <p className="max-w-[260px] text-sm text-fg-muted">
                 No spending recorded for {formatMonthLabel(selectedMonth)}.
               </p>
+              <button
+                type="button"
+                onClick={onGoToAddSpending}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Log your first entry →
+              </button>
             </div>
           ) : (
             <div className="mt-4 space-y-3.5">
@@ -454,18 +478,26 @@ export function HomePage({
         </div>
       </div>
 
-      {/* Row 3: All-time spending by category (2/3) + Investments by type (1/3) */}
-      <div className="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-3">
-        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-2">
+      {/* Row 3: All-time spending by category (~65%) + Investments by type (~35%) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="card-flat flex flex-col p-5 sm:p-6 lg:col-span-8">
           <h2 className="text-lg font-semibold text-fg">
             All-time spending by category
           </h2>
 
           {allTimeCategoryTotals.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center py-10 text-center">
-              <p className="text-sm text-fg-muted">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <Layers className="h-9 w-9 text-fg-muted/35" />
+              <p className="max-w-[260px] text-sm text-fg-muted">
                 No spending recorded yet.
               </p>
+              <button
+                type="button"
+                onClick={onGoToAddSpending}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Log your first entry →
+              </button>
             </div>
           ) : (
             <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
@@ -504,16 +536,24 @@ export function HomePage({
           )}
         </div>
 
-        <div className="card-flat flex flex-col p-5 sm:p-6 min-[1200px]:col-span-1">
+        <div className="card-flat flex flex-col p-5 sm:p-6 lg:col-span-4">
           <h2 className="text-lg font-semibold text-fg">
             Investments by type
           </h2>
 
           {totalInvested <= 0 ? (
-            <div className="flex flex-1 items-center justify-center py-10 text-center">
-              <p className="text-sm text-fg-muted">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <TrendingUp className="h-9 w-9 text-fg-muted/35" />
+              <p className="max-w-[260px] text-sm text-fg-muted">
                 No investments recorded yet.
               </p>
+              <button
+                type="button"
+                onClick={onGoToAddSpending}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Log your first entry →
+              </button>
             </div>
           ) : (
             <div className="mt-4 space-y-4">
