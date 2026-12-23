@@ -13,10 +13,10 @@ export function OfflineBanner({ isOnline, syncError, onRetry }: OfflineBannerPro
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-cashback/40 bg-cashback/15 px-4 py-2 text-xs text-cashback sm:px-6"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-accent-bar bg-surface px-4 py-2.5 text-xs text-fg sm:px-6"
     >
       <div className="flex items-center gap-2">
-        <WifiOff className="h-4 w-4 shrink-0" />
+        <WifiOff className="h-4 w-4 shrink-0 text-invest" />
         <span>
           {!isOnline ? (
             <>
@@ -25,7 +25,7 @@ export function OfflineBanner({ isOnline, syncError, onRetry }: OfflineBannerPro
             </>
           ) : (
             <>
-              <strong>Sync error:</strong> {syncError}
+              <strong className="text-error">Sync error:</strong> {syncError}
             </>
           )}
         </span>
@@ -34,9 +34,9 @@ export function OfflineBanner({ isOnline, syncError, onRetry }: OfflineBannerPro
         <button
           type="button"
           onClick={onRetry}
-          className="fx-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-fg transition-colors duration-150 hover:bg-primary-hover motion-reduce:transition-none"
         >
-          <RefreshCw className="h-3 w-3" />
+          <RefreshCw className="h-3.5 w-3.5" />
           Retry
         </button>
       )}

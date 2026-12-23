@@ -355,8 +355,8 @@ export function CloudAppShell() {
   // 2. Checking session
   if (sessionLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-fg">
-        <Loader2 className="h-7 w-7 animate-spin text-fg motion-reduce:animate-none" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg p-4 text-fg">
+        <Loader2 className="h-7 w-7 animate-spin text-primary motion-reduce:animate-none" />
         <p className="text-xs font-medium text-fg-muted">
           Checking session…
         </p>
@@ -367,11 +367,11 @@ export function CloudAppShell() {
   // 3. Offline before session could be verified
   if (!sessionUser && !isOnline && sessionCheckError) {
     return (
-      <div className="flex min-h-screen flex-col text-fg">
+      <div className="flex min-h-screen flex-col bg-bg text-fg">
         <OfflineBanner isOnline={false} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <div className="fx-card w-full max-w-sm rounded-2xl p-6 text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-cashback/15 text-cashback">
+          <div className="card-flat w-full max-w-sm p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-accent-bar bg-bg text-invest">
               <WifiOff className="h-5 w-5" />
             </div>
             <h1 className="mt-4 text-base font-bold text-fg">
@@ -383,7 +383,7 @@ export function CloudAppShell() {
             <button
               type="button"
               onClick={() => void refreshSession()}
-              className="fx-btn-primary mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs"
+              className="btn-primary mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Retry
@@ -402,11 +402,11 @@ export function CloudAppShell() {
   // 5. Offline before initial remote data is loaded
   if (!isOnline && !remoteData) {
     return (
-      <div className="flex min-h-screen flex-col text-fg">
+      <div className="flex min-h-screen flex-col bg-bg text-fg">
         <OfflineBanner isOnline={false} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <div className="fx-card w-full max-w-sm rounded-2xl p-6 text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-cashback/15 text-cashback">
+          <div className="card-flat w-full max-w-sm p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-accent-bar bg-bg text-invest">
               <WifiOff className="h-5 w-5" />
             </div>
             <h1 className="mt-4 text-base font-bold text-fg">
@@ -418,7 +418,7 @@ export function CloudAppShell() {
             <button
               type="button"
               onClick={() => void reloadData()}
-              className="fx-btn-primary mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs"
+              className="btn-primary mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Retry
@@ -432,8 +432,8 @@ export function CloudAppShell() {
   // 6. Loading initial remote data
   if (!remoteData && (dataLoading || !syncError)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-fg">
-        <Loader2 className="h-7 w-7 animate-spin text-fg motion-reduce:animate-none" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg p-4 text-fg">
+        <Loader2 className="h-7 w-7 animate-spin text-primary motion-reduce:animate-none" />
         <p className="text-xs font-medium text-fg-muted">
           Loading your data from Neon Postgres…
         </p>
@@ -444,11 +444,11 @@ export function CloudAppShell() {
   // 7. Initial data load error
   if (!remoteData && syncError) {
     return (
-      <div className="flex min-h-screen flex-col text-fg">
+      <div className="flex min-h-screen flex-col bg-bg text-fg">
         <OfflineBanner isOnline={isOnline} syncError={syncError} onRetry={() => void reloadData()} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <div className="fx-card w-full max-w-md rounded-2xl p-6 text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-expense/15 text-expense">
+          <div className="card-flat w-full max-w-md p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-error/30 bg-bg text-error">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <h1 className="mt-4 text-base font-bold text-fg">
@@ -461,7 +461,7 @@ export function CloudAppShell() {
               <button
                 type="button"
                 onClick={() => void reloadData()}
-                className="fx-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Retry
@@ -469,7 +469,7 @@ export function CloudAppShell() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-xs font-semibold text-fg transition-colors duration-150 hover:bg-surface-hover motion-reduce:transition-none"
+                className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -486,15 +486,15 @@ export function CloudAppShell() {
     const localMetrics = computeSnapshotMetrics(localSnapshot);
 
     return (
-      <div className="flex min-h-screen flex-col text-fg">
+      <div className="flex min-h-screen flex-col bg-bg text-fg">
         <OfflineBanner isOnline={isOnline} syncError={syncError} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <div className="fx-card w-full max-w-lg rounded-2xl p-6">
+          <div className="card-flat w-full max-w-lg p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated text-fg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-bg text-fg">
                   {localCleared ? (
-                    <CheckCircle2 className="h-5 w-5 text-income" />
+                    <CheckCircle2 className="h-5 w-5 text-primary" />
                   ) : (
                     <CloudUpload className="h-5 w-5" />
                   )}
@@ -513,7 +513,7 @@ export function CloudAppShell() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg motion-reduce:transition-none"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-150 hover:bg-bg hover:text-fg motion-reduce:transition-none"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -528,27 +528,27 @@ export function CloudAppShell() {
                   copy is only removed after every count and rupee total is verified.
                 </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-elevated p-3.5 text-xs sm:grid-cols-3">
+                <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-lg border border-border bg-bg p-3.5 text-xs sm:grid-cols-3">
                   <div>
-                    <div className="text-[11px] text-fg-muted">Transactions</div>
+                    <div className="text-xs text-fg-muted">Transactions</div>
                     <div className="mt-0.5 font-semibold tabular-nums text-fg">
                       {localMetrics.txCount}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-fg-muted">Total Debit</div>
+                    <div className="text-xs text-fg-muted">Total Debit</div>
                     <div className="mt-0.5 font-semibold tabular-nums text-fg">
                       {formatINR(localMetrics.debitTotal)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-fg-muted">Total Credit</div>
+                    <div className="text-xs text-fg-muted">Total Credit</div>
                     <div className="mt-0.5 font-semibold tabular-nums text-fg">
                       {formatINR(localMetrics.creditTotal)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-fg-muted">Categories</div>
+                    <div className="text-xs text-fg-muted">Categories</div>
                     <div className="mt-0.5 font-semibold tabular-nums text-fg">
                       {localMetrics.categoriesCount}
                     </div>
@@ -560,10 +560,10 @@ export function CloudAppShell() {
             {migrationVerification && (
               <div className="mt-4 space-y-3">
                 <div
-                  className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                  className={`rounded-lg border px-3.5 py-2.5 text-xs ${
                     migrationVerification.ok
-                      ? 'border-income/40 bg-income/10 text-income'
-                      : 'border-expense/40 bg-expense/10 text-expense'
+                      ? 'border-primary/40 bg-bg text-primary'
+                      : 'border-error/40 bg-bg text-error'
                   }`}
                 >
                   {migrationVerification.ok ? (
@@ -585,9 +585,9 @@ export function CloudAppShell() {
                   )}
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-border">
+                <div className="overflow-hidden rounded-lg border border-border">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-elevated text-[11px] text-fg-muted">
+                    <thead className="bg-bg text-xs text-fg-muted">
                       <tr>
                         <th className="px-3 py-2 font-medium">Metric</th>
                         <th className="px-3 py-2 text-right font-medium">Local</th>
@@ -638,7 +638,7 @@ export function CloudAppShell() {
             )}
 
             {migrationError && (
-              <div className="mt-3 rounded-xl border border-expense/40 bg-expense/10 px-3 py-2 text-xs text-expense">
+              <div className="mt-3 rounded-lg border border-error/40 bg-bg px-3 py-2 text-xs text-error">
                 {migrationError}
               </div>
             )}
@@ -649,10 +649,10 @@ export function CloudAppShell() {
                   type="button"
                   disabled={migrationBusy}
                   onClick={() => void handleContinueAfterMigration()}
-                  className="fx-btn-primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm"
+                  className="btn-primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm"
                 >
                   {migrationBusy && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
-                  Continue to App
+                  Continue to app
                 </button>
               ) : (
                 <>
@@ -660,7 +660,7 @@ export function CloudAppShell() {
                     type="button"
                     disabled={migrationBusy || !isOnline}
                     onClick={() => void handleMigrateAndVerify()}
-                    className="fx-btn-primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-xs"
+                    className="btn-primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-xs"
                   >
                     {migrationBusy ? (
                       <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
@@ -673,7 +673,7 @@ export function CloudAppShell() {
                     type="button"
                     disabled={migrationBusy || !isOnline}
                     onClick={() => void handleStartFresh()}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-semibold text-fg transition-colors duration-150 hover:bg-surface-hover disabled:opacity-50 motion-reduce:transition-none"
+                    className="btn-secondary inline-flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-xs"
                   >
                     Start fresh (keep local backup)
                   </button>
@@ -692,7 +692,7 @@ export function CloudAppShell() {
   }
 
   return (
-    <div className="min-h-screen text-fg">
+    <div className="min-h-screen bg-bg text-fg">
       <OfflineBanner isOnline={isOnline} syncError={syncError} onRetry={() => void reloadData()} />
       <App
         key={`${sessionUser.id}-${dataVersion}`}

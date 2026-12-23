@@ -1,27 +1,24 @@
-import { Calendar, Check, Copy, Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatedNumber } from '../components/ui/AnimatedNumber';
-import { CategoryIconTile } from '../components/ui/CategoryIconTile';
-import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { getCategoryDirection } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
-import { formatINR, formatMonthLabel, getPreviousMonthKey, getTodayISO } from '../utils/format';
+import {
+  formatINR,
+  getPreviousMonthKey,
+  getTodayISO,
+} from '../utils/format';
 
-const RECURRING_BILL_CATEGORIES = new Set([
+const DEFAULT_FIXED_BILL_NAMES = new Set([
   'Mobile & Internet',
   'Entertainment & Subscriptions',
   'Insurance',
   'Other Bills',
-  'Education & College',
-  'Service & Account Charges',
 ]);
-
-const QUICK_PRESETS = [100, 250, 500] as const;
 
 export interface MonthlyEntryPageProps {
   categories: CategoryDef[];
   transactions: Transaction[];
   initialMonth?: string;
+  fixedBillCategoryIds?: string[];
   onSaveMonth: (
     monthKey: string,
     entries: Array<{ category: string; amount: number; type: 'DR' | 'CR' }>
@@ -36,34 +33,47 @@ function getSavedAmountsForMonth(
   const sums: Record<string, number> = {};
   for (const tx of transactions) {
     if (tx.monthKey !== monthKey) continue;
-    if (tx.entryKind === 'ledger') continue; // ledger entries are tracked separately
+    if (tx.entryKind === 'ledger') continue;
     sums[tx.category] = (sums[tx.category] ?? 0) + tx.amount;
   }
   return sums;
 }
 
-function parsePositive(raw: string | undefined): number {
-  const val = Number(raw);
+function parseNonNegative(raw: string | undefined): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/,/g, '').trim();
+  if (!cleaned) return 0;
+  const val = Number(cleaned);
   return Number.isFinite(val) && val > 0 ? val : 0;
+}
+
+function buildInitialInputs(
+  spendingCategories: CategoryDef[],
+  savedAmounts: Record<string, number>
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const cat of spendingCategories) {
+    const saved = savedAmounts[cat.name] ?? 0;
+    next[cat.name] = saved > 0 ? String(saved) : '';
+  }
+  return next;
 }
 
 export function MonthlyEntryPage({
   categories,
   transactions,
   initialMonth,
+  fixedBillCategoryIds,
   onSaveMonth,
   onDirtyChange,
 }: MonthlyEntryPageProps) {
   const currentMonth = getTodayISO().slice(0, 7);
   const startMonth =
-    initialMonth && /^\d{4}-\d{2}$/.test(initialMonth) ? initialMonth : currentMonth;
+    initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)
+      ? initialMonth
+      : currentMonth;
 
   const [monthKey, setMonthKey] = useState<string>(startMonth);
-  // Additive inputs: amounts to ADD on top of saved totals
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  // Override inputs: absolute new totals per category (edit-total mode)
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [focusedCat, setFocusedCat] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const savedTimerRef = useRef<number | null>(null);
 
@@ -75,13 +85,13 @@ export function MonthlyEntryPage({
     };
   }, []);
 
-  const savedMonths = useMemo(() => {
-    const set = new Set<string>();
-    for (const tx of transactions) {
-      if (/^\d{4}-\d{2}$/.test(tx.monthKey)) set.add(tx.monthKey);
-    }
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [transactions]);
+  const spendingCategories = useMemo(
+    () =>
+      categories.filter(
+        (cat) => !cat.hidden && getCategoryDirection(cat) === 'DR'
+      ),
+    [categories]
+  );
 
   const savedAmounts = useMemo(
     () => getSavedAmountsForMonth(monthKey, transactions),
@@ -93,583 +103,193 @@ export function MonthlyEntryPage({
     : '';
 
   const prevSavedAmounts = useMemo(
-    () => (prevMonthKey ? getSavedAmountsForMonth(prevMonthKey, transactions) : {}),
+    () =>
+      prevMonthKey ? getSavedAmountsForMonth(prevMonthKey, transactions) : {},
     [prevMonthKey, transactions]
   );
 
-  // Show visible categories + any hidden category that already has a saved amount in this month
-  const { expenseCategories, incomeCategories } = useMemo(() => {
-    const visible = categories.filter(
-      (c) => !c.hidden || (savedAmounts[c.name] ?? 0) > 0
-    );
-    return {
-      expenseCategories: visible.filter((c) => getCategoryDirection(c) === 'DR'),
-      incomeCategories: visible.filter((c) => getCategoryDirection(c) === 'CR'),
-    };
-  }, [categories, savedAmounts]);
+  const [inputs, setInputs] = useState<Record<string, string>>(() =>
+    buildInitialInputs(spendingCategories, savedAmounts)
+  );
 
-  // Effective new total for a category: override wins, else saved + additive input
-  const effectiveTotal = (catName: string): number => {
-    if (catName in overrides) {
-      const v = Number(overrides[catName]);
-      return Number.isFinite(v) && v >= 0 ? v : 0;
+  // Re-initialize inputs from savedAmounts whenever monthKey changes (or savedAmounts updates)
+  useEffect(() => {
+    setInputs(buildInitialInputs(spendingCategories, savedAmounts));
+  }, [monthKey, savedAmounts, spendingCategories]);
+
+  const isDirty = useMemo(() => {
+    for (const cat of spendingCategories) {
+      const currentVal = parseNonNegative(inputs[cat.name]);
+      const savedVal = savedAmounts[cat.name] ?? 0;
+      if (currentVal !== savedVal) return true;
     }
-    return (savedAmounts[catName] ?? 0) + parsePositive(amounts[catName]);
-  };
-
-  const hasAnyEdit = useMemo(() => {
-    const hasAdd = Object.values(amounts).some((v) => parsePositive(v) > 0);
-    const hasOverride = Object.entries(overrides).some(([k, v]) => {
-      const t = v.trim() === '' ? 0 : Number(v);
-      const eff = Number.isFinite(t) && t >= 0 ? t : 0;
-      return eff !== (savedAmounts[k] ?? 0);
-    });
-    return hasAdd || hasOverride;
-  }, [amounts, overrides, savedAmounts]);
+    return false;
+  }, [spendingCategories, inputs, savedAmounts]);
 
   useEffect(() => {
-    onDirtyChange?.(hasAnyEdit);
+    onDirtyChange?.(isDirty);
     return () => onDirtyChange?.(false);
-  }, [hasAnyEdit, onDirtyChange]);
+  }, [isDirty, onDirtyChange]);
 
-  const {
-    addingSpent,
-    addingReceived,
-    newTotalSpent,
-    newTotalReceived,
-    newLeftOver,
-  } = useMemo(() => {
-    let addSpent = 0;
-    let totalSpent = 0;
-    let addRec = 0;
-    let totalRec = 0;
-    for (const cat of expenseCategories) {
-      const total = effectiveTotal(cat.name);
-      totalSpent += total;
-      addSpent += Math.max(0, total - (savedAmounts[cat.name] ?? 0));
+  const liveTotal = useMemo(() => {
+    let sum = 0;
+    for (const cat of spendingCategories) {
+      sum += parseNonNegative(inputs[cat.name]);
     }
-    for (const cat of incomeCategories) {
-      const total = effectiveTotal(cat.name);
-      totalRec += total;
-      addRec += Math.max(0, total - (savedAmounts[cat.name] ?? 0));
+    return sum;
+  }, [spendingCategories, inputs]);
+
+  const fixedBillSet = useMemo(() => {
+    if (fixedBillCategoryIds && fixedBillCategoryIds.length > 0) {
+      const idSet = new Set(fixedBillCategoryIds);
+      return new Set(
+        spendingCategories.filter((c) => idSet.has(c.id)).map((c) => c.name)
+      );
     }
-
-    return {
-      addingSpent: addSpent,
-      addingReceived: addRec,
-      newTotalSpent: totalSpent,
-      newTotalReceived: totalRec,
-      newLeftOver: totalRec - totalSpent,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amounts, overrides, expenseCategories, incomeCategories, savedAmounts]);
-
-  const hasPrevMonthData = useMemo(
-    () => Object.values(prevSavedAmounts).some((amt) => amt > 0),
-    [prevSavedAmounts]
-  );
+    return DEFAULT_FIXED_BILL_NAMES;
+  }, [fixedBillCategoryIds, spendingCategories]);
 
   const hasPrevFixedBills = useMemo(
     () =>
-      Object.entries(prevSavedAmounts).some(
-        ([cat, amt]) => RECURRING_BILL_CATEGORIES.has(cat) && amt > 0
+      spendingCategories.some(
+        (cat) =>
+          fixedBillSet.has(cat.name) && (prevSavedAmounts[cat.name] ?? 0) > 0
       ),
-    [prevSavedAmounts]
+    [spendingCategories, fixedBillSet, prevSavedAmounts]
   );
 
-  const confirmDiscardIfDirty = (): boolean => {
-    if (!hasAnyEdit) return true;
-    return window.confirm(
-      'You have unsaved changes. Discard them and continue?'
-    );
-  };
-
-  const handleSelectMonth = (nextMonth: string) => {
-    if (nextMonth === monthKey) return;
-    if (!confirmDiscardIfDirty()) return;
-    setMonthKey(nextMonth);
-    setAmounts({});
-    setOverrides({});
-  };
-
-  const handleCopyFromLastMonth = () => {
-    if (!prevMonthKey) return;
-    if (!confirmDiscardIfDirty()) return;
-    const copied: Record<string, string> = {};
-    for (const [cat, amt] of Object.entries(prevSavedAmounts)) {
-      if (amt > 0) copied[cat] = String(amt);
-    }
-    setAmounts(copied);
-    setOverrides({});
-  };
-
   const handleCopyFixedBills = () => {
-    if (!prevMonthKey) return;
-    const nextAmounts = { ...amounts };
-    const nextOverrides = { ...overrides };
-    for (const [cat, amt] of Object.entries(prevSavedAmounts)) {
-      if (RECURRING_BILL_CATEGORIES.has(cat) && amt > 0) {
-        nextAmounts[cat] = String(amt);
-        delete nextOverrides[cat];
-      }
-    }
-    setAmounts(nextAmounts);
-    setOverrides(nextOverrides);
-  };
-
-  const handleResetEdits = () => {
-    setAmounts({});
-    setOverrides({});
-  };
-
-  const startEditTotal = (catName: string) => {
-    setOverrides((prev) => ({
-      ...prev,
-      [catName]: String(savedAmounts[catName] ?? 0),
-    }));
-    setAmounts((prev) => {
+    setInputs((prev) => {
       const next = { ...prev };
-      delete next[catName];
+      for (const cat of spendingCategories) {
+        if (!fixedBillSet.has(cat.name)) continue;
+        const prevAmt = prevSavedAmounts[cat.name] ?? 0;
+        if (prevAmt > 0) {
+          next[cat.name] = String(prevAmt);
+        }
+      }
       return next;
     });
   };
 
-  const clearOverride = (catName: string) => {
-    setOverrides((prev) => {
-      const next = { ...prev };
-      delete next[catName];
-      return next;
-    });
+  const handleAmountChange = (catName: string, raw: string) => {
+    // Allow digits and at most one decimal point
+    const sanitized = raw.replace(/[^0-9.]/g, '');
+    const parts = sanitized.split('.');
+    const clean =
+      parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : sanitized;
+    setInputs((prev) => ({ ...prev, [catName]: clean }));
   };
 
-  const handleAddPreset = (catName: string, preset: number) => {
-    const overriding = catName in overrides;
-    if (overriding) {
-      const cur = Number(overrides[catName]);
-      const base = Number.isFinite(cur) && cur >= 0 ? cur : 0;
-      setOverrides((prev) => ({ ...prev, [catName]: String(base + preset) }));
-    } else {
-      const base = parsePositive(amounts[catName]);
-      setAmounts((prev) => ({ ...prev, [catName]: String(base + preset) }));
-    }
-  };
+  const handleSave = () => {
+    const entries: Array<{
+      category: string;
+      amount: number;
+      type: 'DR' | 'CR';
+    }> = [];
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{4}-\d{2}$/.test(monthKey)) return;
-
-    const entries: Array<{ category: string; amount: number; type: 'DR' | 'CR' }> = [];
-
-    const dirByName = new Map(categories.map((c) => [c.name, getCategoryDirection(c)]));
-    for (const cat of expenseCategories) {
-      const combined = effectiveTotal(cat.name);
-      if (combined > 0) {
-        entries.push({ category: cat.name, amount: combined, type: 'DR' });
-      }
-    }
-    for (const cat of incomeCategories) {
-      const combined = effectiveTotal(cat.name);
-      if (combined > 0) {
-        entries.push({ category: cat.name, amount: combined, type: 'CR' });
+    for (const cat of spendingCategories) {
+      const amount = parseNonNegative(inputs[cat.name]);
+      if (amount > 0) {
+        entries.push({ category: cat.name, amount, type: 'DR' });
       }
     }
 
-    // Preserve any saved categories not currently in the category lists
-    const handledCats = new Set<string>([
-      ...expenseCategories.map((c) => c.name),
-      ...incomeCategories.map((c) => c.name),
-    ]);
-    for (const [catName, existing] of Object.entries(savedAmounts)) {
-      if (!handledCats.has(catName) && existing > 0) {
-        entries.push({
-          category: catName,
-          amount: existing,
-          type: dirByName.get(catName) ?? 'DR',
-        });
-      }
-    }
+    onSaveMonth(monthKey, entries);
 
-    setAmounts({});
-    setOverrides({});
-    setFocusedCat(null);
     setJustSaved(true);
     if (savedTimerRef.current !== null) {
       window.clearTimeout(savedTimerRef.current);
     }
-    savedTimerRef.current = window.setTimeout(() => {
-      setJustSaved(false);
-      savedTimerRef.current = null;
-    }, 1500);
-    onSaveMonth(monthKey, entries);
-  };
-
-  const renderAmountInput = (catName: string, ariaLabel: string) => {
-    const overriding = catName in overrides;
-    return (
-      <div className="relative w-full shrink-0 sm:w-36">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-fg-muted">
-          {overriding ? '₹' : '+₹'}
-        </span>
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          placeholder="0"
-          aria-label={ariaLabel}
-          value={overriding ? (overrides[catName] ?? '') : (amounts[catName] ?? '')}
-          onFocus={() => setFocusedCat(catName)}
-          onBlur={() => setFocusedCat((cur) => (cur === catName ? null : cur))}
-          onChange={(e) =>
-            overriding
-              ? setOverrides((prev) => ({ ...prev, [catName]: e.target.value }))
-              : setAmounts((prev) => ({ ...prev, [catName]: e.target.value }))
-          }
-          className={`fx-input tabular-nums min-h-[44px] w-full py-2 pr-3 pl-8 text-right text-sm font-semibold ${
-            overriding ? 'border-border-hover' : ''
-          }`}
-        />
-        {overriding && (
-          <button
-            type="button"
-            onClick={() => clearOverride(catName)}
-            aria-label={`Back to add mode for ${catName}`}
-            title="Back to add mode"
-            className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-fg-muted shadow-xs transition-colors hover:border-border-hover hover:text-fg"
-          >
-            <RotateCcw className="h-3 w-3" />
-          </button>
-        )}
-      </div>
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    savedTimerRef.current = window.setTimeout(
+      () => {
+        setJustSaved(false);
+        savedTimerRef.current = null;
+      },
+      reducedMotion ? 1500 : 1500
     );
   };
-
-  const renderCategoryRow = (cat: CategoryDef) => {
-    const saved = savedAmounts[cat.name] ?? 0;
-    const lastMo = prevSavedAmounts[cat.name] ?? 0;
-    const overriding = cat.name in overrides;
-    const addedVal = parsePositive(amounts[cat.name]);
-    const nextTotal = effectiveTotal(cat.name);
-    const showPreview = overriding ? nextTotal !== saved : addedVal > 0;
-    const isFocused = focusedCat === cat.name;
-
-    return (
-      <div
-        key={cat.id}
-        className="flex min-h-[56px] flex-col gap-2.5 rounded-xl border border-transparent px-3 py-2.5 transition-colors hover:border-border hover:bg-surface-hover/45 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
-      >
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <CategoryIconTile category={cat.name} size="sm" className="mt-0.5" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-fg sm:text-sm">
-              {cat.name}
-            </p>
-            {(saved > 0 || lastMo > 0 || overriding) && (
-              <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
-                {saved > 0 && (
-                  <span>
-                    Saved:{' '}
-                    <span data-amount="" className="privacy-amount tabular-nums">
-                      {formatINR(saved, { noDecimals: true })}
-                    </span>
-                    {overriding && ' → editing total'}
-                  </span>
-                )}
-                {saved > 0 && lastMo > 0 && <span aria-hidden="true">·</span>}
-                {lastMo > 0 && (
-                  <span>
-                    Last mo:{' '}
-                    <span data-amount="" className="privacy-amount tabular-nums">
-                      {formatINR(lastMo, { noDecimals: true })}
-                    </span>
-                  </span>
-                )}
-                {saved > 0 && !overriding && (
-                  <button
-                    type="button"
-                    onClick={() => startEditTotal(cat.name)}
-                    aria-label={`Edit total for ${cat.name}`}
-                    title="Overwrite saved total"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex w-full shrink-0 flex-col items-stretch sm:w-auto sm:items-end">
-          <div className="flex items-center gap-2">
-            {showPreview && (
-              <span className="fx-enter inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-xs font-semibold text-fg-muted whitespace-nowrap">
-                <span>→</span>
-                <AnimatedNumber value={nextTotal} noDecimals />
-              </span>
-            )}
-            {renderAmountInput(
-              cat.name,
-              overriding
-                ? `Set total for ${cat.name}`
-                : `Add amount for ${cat.name}`
-            )}
-          </div>
-
-          {isFocused && (
-            <div className="fx-enter mt-1.5 flex items-center justify-end gap-1.5">
-              {QUICK_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleAddPreset(cat.name, preset)}
-                  className="tabular-nums inline-flex min-h-[28px] items-center rounded-full border border-border bg-bg px-2.5 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg active:scale-95"
-                >
-                  +₹{preset}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const rollingAddTotal = addingSpent + addingReceived;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-5">
-      {/* Month Header Card */}
-      <SpotlightCard
-        className="fx-enter p-4 sm:p-6"
-        style={{ animationDelay: '0ms' }}
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="fx-heading text-base font-semibold text-fg">
-              Monthly Entry
-            </h2>
-            <p className="mt-0.5 text-xs text-fg-muted">
-              Enter new amounts below — they will be added to this month&apos;s totals
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {hasPrevFixedBills && (
-              <button
-                type="button"
-                onClick={handleCopyFixedBills}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg sm:min-h-9"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy fixed bills
-              </button>
-            )}
-            {hasPrevMonthData && (
-              <button
-                type="button"
-                onClick={handleCopyFromLastMonth}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3.5 py-2 text-xs font-semibold text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg sm:min-h-9"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy from {formatMonthLabel(prevMonthKey)}
-              </button>
-            )}
-          </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="page-title">Add spending</h1>
+          <div className="page-title-bar" />
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:max-w-md">
-          <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-muted">
-              <Calendar className="h-3.5 w-3.5 text-fg-subtle" />
-              Month
-            </label>
-            <input
-              type="month"
-              required
-              value={monthKey}
-              onChange={(e) => handleSelectMonth(e.target.value)}
-              style={{ colorScheme: 'inherit' }}
-              className="fx-input tabular-nums min-h-[44px] w-full px-3.5 py-2 text-sm font-semibold"
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="month"
+            aria-label="Select month"
+            value={monthKey}
+            onChange={(e) => {
+              if (e.target.value) setMonthKey(e.target.value);
+            }}
+            className="input-flat px-3 text-base"
+          />
+          <button
+            type="button"
+            onClick={handleCopyFixedBills}
+            disabled={!hasPrevFixedBills}
+            className="btn-secondary px-4 text-sm disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            Copy fixed bills
+          </button>
         </div>
+      </div>
 
-        {savedMonths.length > 0 && (
-          <div className="mt-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <span className="mr-1 shrink-0 text-[11px] font-medium text-fg-muted">
-              Saved:
-            </span>
-            {savedMonths.slice(0, 6).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => handleSelectMonth(m)}
-                className={`tabular-nums min-h-[36px] shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  monthKey === m
-                    ? 'bg-accent text-accent-fg'
-                    : 'border border-border bg-bg text-fg-muted hover:bg-surface-hover hover:text-fg'
-                }`}
-              >
-                {formatMonthLabel(m)}
-              </button>
-            ))}
-          </div>
-        )}
-      </SpotlightCard>
-
-      {/* Spending Categories Form */}
-      <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-        <SpotlightCard
-          className="fx-enter p-4 sm:p-6"
-          style={{ animationDelay: '60ms' }}
-        >
-          <h3 className="mb-2 text-sm font-semibold text-fg">
-            Add monthly totals
-          </h3>
-          <p className="mb-4 text-[11px] text-fg-muted">
-            Type an amount to <span className="font-semibold text-fg">add</span> to the saved
-            total, or tap the pencil next to a saved amount to{' '}
-            <span className="font-semibold text-fg">overwrite</span> it directly. For
-            individual entries with dates and descriptions, use the Transactions
-            page.
-          </p>
-
-          <div className="space-y-6">
-            <div>
-              <h4 className="mb-2 text-[11px] font-semibold tracking-wide text-expense uppercase">
-                Expenses
-              </h4>
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                {expenseCategories.map(renderCategoryRow)}
-              </div>
-            </div>
-
-            <div>
-              <h4 className="mb-2 text-[11px] font-semibold tracking-wide text-income uppercase">
-                Income
-              </h4>
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                {incomeCategories.map(renderCategoryRow)}
-              </div>
-            </div>
-          </div>
-
-          {/* Live Summary */}
-          <div className="mt-6 rounded-xl border border-border bg-bg p-4">
-            {(addingSpent > 0 || addingReceived > 0 || hasAnyEdit) && (
-              <p className="tabular-nums mb-3 text-xs font-medium text-fg">
-                New total to add:{' '}
-                <AnimatedNumber
-                  value={rollingAddTotal}
-                  showSign={rollingAddTotal > 0}
-                  noDecimals
-                />
-                {(addingSpent > 0 || addingReceived > 0) && (
-                  <span className="ml-1.5 font-normal text-fg-muted">
-                    (<AnimatedNumber value={addingSpent} noDecimals /> spent
-                    {addingReceived > 0 && (
-                      <>
-                        {' · '}
-                        <AnimatedNumber value={addingReceived} noDecimals /> received
-                      </>
-                    )}
-                    )
-                  </span>
-                )}
-              </p>
-            )}
-
-            <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
-              <div>
-                <p className="text-[11px] font-medium text-fg-muted">
-                  Month spent
-                </p>
-                <p className="mt-0.5">
-                  <AnimatedNumber
-                    value={newTotalSpent}
-                    noDecimals
-                    className="text-sm font-bold text-fg sm:text-base"
-                  />
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-fg-muted">
-                  Received
-                </p>
-                <p className="mt-0.5">
-                  <AnimatedNumber
-                    value={newTotalReceived}
-                    noDecimals
-                    className="text-sm font-bold text-income sm:text-base"
-                  />
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-fg-muted">
-                  {newLeftOver >= 0 ? 'Left over' : 'Status'}
-                </p>
-                <p
-                  className={`mt-0.5 text-sm font-bold sm:text-base ${
-                    newLeftOver >= 0 ? 'text-income' : 'text-expense'
-                  }`}
-                >
-                  {newLeftOver >= 0 ? (
-                    <AnimatedNumber value={newLeftOver} noDecimals />
-                  ) : (
-                    <>
-                      Overspent by{' '}
-                      <AnimatedNumber value={Math.abs(newLeftOver)} noDecimals />
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-        </SpotlightCard>
-
-        {/* Floating Sticky Save Bar */}
-        <div
-          className="fx-dock fx-enter sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl p-3 sm:p-4 md:bottom-4"
-          style={{ animationDelay: '120ms' }}
-        >
-          <div className="min-w-0">
-            <p className="text-[10px] font-medium tracking-wide text-fg-muted uppercase">
-              New Total to Add
-            </p>
-            <div className="truncate text-sm font-bold text-fg">
-              {rollingAddTotal > 0 ? (
-                <AnimatedNumber value={rollingAddTotal} showSign noDecimals />
-              ) : hasAnyEdit ? (
-                <span>Editing totals</span>
-              ) : (
-                <span>—</span>
-              )}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {hasAnyEdit && (
-              <button
-                type="button"
-                onClick={handleResetEdits}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-bg px-3.5 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-border-hover hover:bg-surface-hover hover:text-fg"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={!hasAnyEdit && !justSaved}
-              className="fx-btn-primary inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-sm"
+      {/* Category rows */}
+      <div className="card-flat divide-y divide-border">
+        {spendingCategories.map((cat) => {
+          const lastMonthAmt = prevSavedAmounts[cat.name] ?? 0;
+          return (
+            <div
+              key={cat.id}
+              className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5"
             >
-              <Check className="h-4 w-4" />
-              {justSaved ? 'Saved ✓' : 'Save Changes'}
-            </button>
-          </div>
+              <div className="min-w-0">
+                <p className="font-semibold text-fg truncate">{cat.name}</p>
+                <p className="text-sm text-fg-muted tabular-nums">
+                  Last month: {formatINR(lastMonthAmt, { noDecimals: true })}
+                </p>
+              </div>
+
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={cat.name}
+                placeholder="0"
+                value={inputs[cat.name] ?? ''}
+                onChange={(e) => handleAmountChange(cat.name, e.target.value)}
+                className="input-flat w-36 sm:w-44 px-3 text-right tabular-nums text-base"
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Footer / Save bar */}
+      <div className="card-flat p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-fg-muted">Live total</p>
+          <p className="tabular-nums text-2xl font-bold text-primary">
+            {formatINR(liveTotal, { noDecimals: true })}
+          </p>
         </div>
-      </form>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          className="btn-primary px-6 text-base"
+        >
+          {justSaved ? 'Saved ✓' : 'Save'}
+        </button>
+      </div>
     </div>
   );
 }

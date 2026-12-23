@@ -18,21 +18,21 @@ export function AuthGate({ isOnline, onAuthenticated }: AuthGateProps) {
 
   if (!isNeonConfigured) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4 text-fg">
-        <div className="fx-card w-full max-w-md rounded-2xl p-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-elevated text-fg">
+      <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
+        <div className="card-flat w-full max-w-md p-6">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-bg text-fg">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <h1 className="mt-4 text-lg font-bold text-fg">
-            Connect Neon Auth & Data API
+            Connect Neon Auth &amp; Data API
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">
+          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
             Add your public Neon endpoints to <code className="font-mono">.env</code> (local) and
             Vercel Environment Variables:
           </p>
-          <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface-elevated p-3 font-mono text-[11px] text-fg">{`VITE_NEON_AUTH_URL=https://<ep>.neonauth.<region>.aws.neon.tech/neondb/auth
+          <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-bg p-3 font-mono text-xs text-fg">{`VITE_NEON_AUTH_URL=https://<ep>.neonauth.<region>.aws.neon.tech/neondb/auth
 VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v1`}</pre>
-          <p className="mt-3 text-[11px] text-expense">
+          <p className="mt-3 text-xs text-error">
             Never put your <code className="font-mono">postgresql://</code> connection string or
             database password in any <code className="font-mono">VITE_</code> variable.
           </p>
@@ -83,41 +83,39 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 text-fg">
-      <div className="fx-card w-full max-w-sm rounded-2xl p-6">
+    <div className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg">
+      <div className="card-flat w-full max-w-sm p-6">
         <div className="flex items-center gap-3">
-          <AppLogo className="h-10 w-10 shrink-0 rounded-xl" />
+          <AppLogo className="h-10 w-10 shrink-0" />
           <div>
-            <h1 className="text-base font-bold text-fg">
-              RupeeLog
-            </h1>
-            <p className="text-[11px] text-fg-muted">
+            <h1 className="text-lg font-bold text-fg">RupeeLog</h1>
+            <p className="text-xs text-fg-muted">
               Private single-user finance tracker
             </p>
           </div>
         </div>
 
         {!isOnline && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-cashback/40 bg-cashback/10 px-3 py-2 text-xs text-cashback">
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-accent-bar bg-bg px-3 py-2 text-xs text-invest">
             <WifiOff className="h-4 w-4 shrink-0" />
             You are offline. Reconnect to sign in.
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-elevated p-1">
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-border bg-bg p-1">
           <button
             type="button"
             onClick={() => {
               setMode('signin');
               setError('');
             }}
-            className={`rounded-lg py-2 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
+            className={`min-h-[44px] rounded-md text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
               mode === 'signin'
-                ? 'bg-nav-active-bg text-nav-active-fg shadow-xs'
+                ? 'bg-primary text-primary-fg'
                 : 'text-fg-muted hover:text-fg'
             }`}
           >
-            Sign In
+            Sign in
           </button>
           <button
             type="button"
@@ -125,13 +123,13 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
               setMode('signup');
               setError('');
             }}
-            className={`rounded-lg py-2 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
+            className={`min-h-[44px] rounded-md text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
               mode === 'signup'
-                ? 'bg-nav-active-bg text-nav-active-fg shadow-xs'
+                ? 'bg-primary text-primary-fg'
                 : 'text-fg-muted hover:text-fg'
             }`}
           >
-            First-Time Setup
+            First-time setup
           </button>
         </div>
 
@@ -146,7 +144,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
+                className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
           )}
@@ -162,7 +160,7 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
+              className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
             />
           </div>
 
@@ -178,12 +176,12 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="fx-input w-full px-3 py-2.5 text-base sm:text-sm"
+              className="input-flat w-full px-3 py-2.5 text-base sm:text-sm"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-expense/30 bg-expense/10 px-3 py-2 text-xs text-expense">
+            <div className="rounded-lg border border-error/40 bg-bg px-3 py-2 text-xs text-error">
               {error}
             </div>
           )}
@@ -191,24 +189,24 @@ VITE_NEON_DATA_API_URL=https://<ep>.apirest.<region>.aws.neon.tech/neondb/rest/v
           <button
             type="submit"
             disabled={busy || !isOnline}
-            className="fx-btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-sm"
+            className="btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm"
           >
             {mode === 'signin' ? (
               <>
                 <LogIn className="h-4 w-4" />
-                {busy ? 'Signing in…' : 'Sign In'}
+                {busy ? 'Signing in…' : 'Sign in'}
               </>
             ) : (
               <>
                 <UserPlus className="h-4 w-4" />
-                {busy ? 'Creating account…' : 'Create My Account'}
+                {busy ? 'Creating account…' : 'Create my account'}
               </>
             )}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-fg-muted">
-          Secured with Neon Auth & Postgres Row Level Security. After creating your account,
+        <p className="mt-4 text-center text-xs leading-relaxed text-fg-muted">
+          Secured with Neon Auth &amp; Postgres Row Level Security. After creating your account,
           disable public sign-ups in Neon Auth.
         </p>
       </div>

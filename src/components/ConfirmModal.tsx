@@ -25,23 +25,23 @@ export function ConfirmModal({
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-fg/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
       onClick={onCancel}
     >
       <div
-        className="fx-card animate-modal w-full max-w-md rounded-2xl p-6 shadow-xl"
+        className="card-flat w-full max-w-md p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-bg ${
                 destructive
-                  ? 'bg-expense/15 text-expense'
-                  : 'bg-income/15 text-income'
+                  ? 'border-error/30 text-error'
+                  : 'border-primary/30 text-primary'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
@@ -61,7 +61,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg motion-reduce:transition-none"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-bg hover:text-fg motion-reduce:transition-none"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -72,7 +72,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors duration-150 hover:bg-surface-hover motion-reduce:transition-none"
+            className="btn-secondary px-4 py-2 text-sm"
           >
             {cancelLabel}
           </button>
@@ -81,8 +81,8 @@ export function ConfirmModal({
             onClick={onConfirm}
             className={
               destructive
-                ? 'rounded-xl bg-expense px-4 py-2 text-sm font-semibold text-accent-fg transition-all duration-150 hover:opacity-90 active:scale-[0.98] motion-reduce:transition-none'
-                : 'fx-btn-primary px-4 py-2 text-sm'
+                ? 'min-h-[44px] rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90 motion-reduce:transition-none'
+                : 'btn-primary px-4 py-2 text-sm'
             }
           >
             {confirmLabel}

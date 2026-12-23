@@ -9,23 +9,23 @@ interface ToastContainerProps {
 const variantConfig = {
   success: {
     icon: CheckCircle2,
-    classes: 'border-income/40 text-fg',
-    iconColor: 'text-income',
+    classes: 'border-primary/40 text-fg',
+    iconColor: 'text-primary',
   },
   info: {
     icon: Info,
-    classes: 'border-stocks/40 text-fg',
-    iconColor: 'text-stocks',
+    classes: 'border-border text-fg',
+    iconColor: 'text-fg-muted',
   },
   warning: {
     icon: AlertTriangle,
-    classes: 'border-cashback/40 text-fg',
-    iconColor: 'text-cashback',
+    classes: 'border-accent-bar text-fg',
+    iconColor: 'text-invest',
   },
   error: {
     icon: XCircle,
-    classes: 'border-expense/40 text-fg',
-    iconColor: 'text-expense',
+    classes: 'border-error/40 text-fg',
+    iconColor: 'text-error',
   },
 };
 
@@ -43,7 +43,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
         return (
           <div
             key={toast.id}
-            className={`fx-card animate-toast pointer-events-auto flex items-start gap-3 rounded-xl p-3.5 shadow-lg ${cfg.classes}`}
+            className={`card-flat animate-toast pointer-events-auto flex items-start gap-3 p-3.5 ${cfg.classes}`}
           >
             <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.iconColor}`} />
             <div className="min-w-0 flex-1">
@@ -61,7 +61,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
                   toast.onAction?.();
                   onDismiss(toast.id);
                 }}
-                className="shrink-0 rounded-md border border-border bg-surface-hover px-2 py-1 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-surface-elevated motion-reduce:transition-none"
+                className="shrink-0 rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-semibold text-primary transition-colors duration-150 hover:border-input-border motion-reduce:transition-none"
               >
                 {toast.actionLabel}
               </button>
@@ -69,7 +69,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="rounded-lg p-1 text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg motion-reduce:transition-none"
+              className="rounded-lg p-1 text-fg-muted transition-colors duration-150 hover:bg-bg hover:text-fg motion-reduce:transition-none"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />

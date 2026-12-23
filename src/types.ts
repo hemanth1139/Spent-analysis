@@ -42,6 +42,8 @@ export interface AppSettings {
   numberFormat?: 'en-IN' | 'en-US';
   /** Start day of month (1-28) for salary/allowance cycles. */
   monthStartDay?: number;
+  /** Category IDs marked as fixed bills for "Copy fixed bills". */
+  fixedBillCategoryIds?: string[];
 }
 
 export type InvestmentKind = 'stock' | 'mutual_fund' | 'lic';
@@ -85,7 +87,6 @@ export interface AppBackupData {
 export type PageId =
   | 'home'
   | 'monthly'
-  | 'transactions'
   | 'investments'
   | 'settings';
 

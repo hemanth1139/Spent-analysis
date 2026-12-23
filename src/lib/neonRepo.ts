@@ -59,6 +59,8 @@ export interface DbExtraPayload {
   categoryDirections?: Record<string, TransactionType>;
   /** One-time flag: old monthly totals were wiped when ledger mode shipped. */
   ledgerWipeV1?: boolean;
+  /** Category IDs marked as fixed bills for "Copy fixed bills". */
+  fixedBillCategoryIds?: string[];
 }
 
 interface DbSettingsRow {
@@ -200,6 +202,9 @@ export async function loadAllFromNeon(userId: string): Promise<RemoteUserData> {
     themePreference,
     lastBackupAt: settingsRow?.last_backup_at ?? undefined,
     includeWealthInSpent: rawExtra?.includeWealthInSpent === true,
+    fixedBillCategoryIds: Array.isArray(rawExtra?.fixedBillCategoryIds)
+      ? rawExtra.fixedBillCategoryIds
+      : undefined,
   };
 
   const isFirstTimeUser = !settingsRow && rawCats.length === 0;

@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { CommandSearchModal } from './components/CommandSearchModal';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ResponsiveShell } from './components/layout/ResponsiveShell';
 import { ToastContainer } from './components/ToastContainer';
-import { ThemeLabDock } from './components/ui/ThemeLabDock';
-import { useTheme } from './theme/ThemeProvider';
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_CATEGORIES,
@@ -25,7 +22,6 @@ import { HomePage } from './pages/HomePage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { MonthlyEntryPage } from './pages/MonthlyEntryPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { TransactionsPage } from './pages/TransactionsPage';
 import type {
   AppBackupData,
   AppSettings,
@@ -105,25 +101,6 @@ export function App({ cloudSession }: AppProps = {}) {
   const [settings, setSettings] = useState<AppSettings>(() =>
     cloudSession ? cloudSession.initialData.settings : loadSettings()
   );
-  const { isDark, privacyMode, togglePrivacy, setPrivacyMode } = useTheme();
-
-  const privacyInitSyncedRef = useRef(false);
-  useEffect(() => {
-    if (privacyInitSyncedRef.current) return;
-    privacyInitSyncedRef.current = true;
-    try {
-      if (localStorage.getItem('rupeelog-privacy') === null) {
-        const initialSettings = cloudSession
-          ? cloudSession.initialData.settings
-          : loadSettings();
-        if (initialSettings.privacyModeDefault !== undefined) {
-          setPrivacyMode(initialSettings.privacyModeDefault === true);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }, [cloudSession, setPrivacyMode]);
 
   useEffect(() => {
     setNumberFormatLocale(settings.numberFormat ?? 'en-IN');
@@ -134,18 +111,6 @@ export function App({ cloudSession }: AppProps = {}) {
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [monthlyDirty, setMonthlyDirty] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const txs = cloudSession ? cloudSession.initialData.transactions : loadTransactions();
@@ -186,12 +151,12 @@ export function App({ cloudSession }: AppProps = {}) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Guarded navigation: warn before leaving Monthly Entry with unsaved amounts
+  // Guarded navigation: warn before leaving Add spending with unsaved amounts
   const navigate = useCallback(
     (page: PageId) => {
       if (page !== 'monthly' && activePage === 'monthly' && monthlyDirty) {
         const ok = window.confirm(
-          'You have unsaved changes on Monthly Entry. Leave this page and discard them?'
+          'You have unsaved changes on Add spending. Leave this page and discard them?'
         );
         if (!ok) return;
       }
@@ -200,7 +165,7 @@ export function App({ cloudSession }: AppProps = {}) {
     [activePage, monthlyDirty]
   );
 
-  // Warn on tab close / reload while monthly entry has unsaved changes
+  // Warn on tab close / reload while Add spending has unsaved changes
   useEffect(() => {
     if (!monthlyDirty) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -261,6 +226,7 @@ export function App({ cloudSession }: AppProps = {}) {
               includeWealthInSpent: nextSettings.includeWealthInSpent === true,
               categoryDirections,
               ledgerWipeV1: ledgerWipeDoneRef.current || undefined,
+              fixedBillCategoryIds: nextSettings.fixedBillCategoryIds,
             },
             cloudSession.initialData.localMigratedAt ?? null
           ),
@@ -276,14 +242,18 @@ export function App({ cloudSession }: AppProps = {}) {
       setSettings(nextSettings);
       if (!isCloud) saveSettings(nextSettings);
       saveExtraToCloud(nextSettings, investments, categories);
-      if (patch.privacyModeDefault !== undefined) {
-        setPrivacyMode(patch.privacyModeDefault === true);
-      }
       if (patch.numberFormat !== undefined) {
         setNumberFormatLocale(patch.numberFormat);
       }
     },
     [settings, isCloud, saveExtraToCloud, investments, categories]
+  );
+
+  const handleUpdateFixedBills = useCallback(
+    (ids: string[]) => {
+      handleUpdateSettings({ fixedBillCategoryIds: ids });
+    },
+    [handleUpdateSettings]
   );
 
   // Persist to localStorage in offline/local mode
@@ -318,7 +288,6 @@ export function App({ cloudSession }: AppProps = {}) {
       entries: Array<{ category: string; amount: number; type: TransactionType }>
     ) => {
       const nowIso = new Date().toISOString();
-      // Only replace monthly-total rows — ledger transactions are untouched.
       const isMonthlyTx = (tx: Transaction) => tx.id.startsWith('monthly|');
       const existingMonthIds = transactions
         .filter((tx) => tx.monthKey === monthKey && isMonthlyTx(tx))
@@ -342,7 +311,6 @@ export function App({ cloudSession }: AppProps = {}) {
         ...newMonthTxs,
       ]);
       setSelectedMonth(monthKey);
-      setActivePage('home');
 
       if (cloudSession) {
         runCloudSync(async () => {
@@ -396,6 +364,7 @@ export function App({ cloudSession }: AppProps = {}) {
             includeWealthInSpent: settings.includeWealthInSpent === true,
             categoryDirections,
             ledgerWipeV1: true,
+            fixedBillCategoryIds: settings.fixedBillCategoryIds,
           },
           cloudSession.initialData.localMigratedAt ?? null
         );
@@ -404,67 +373,15 @@ export function App({ cloudSession }: AppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Ledger (individual transaction) actions
-  const handleSaveTransaction = useCallback(
-    (tx: Transaction) => {
-      const isNew = !transactions.some((t) => t.id === tx.id);
-      setTransactions((prev) =>
-        isNew ? [...prev, tx] : prev.map((t) => (t.id === tx.id ? tx : t))
-      );
-      if (cloudSession) {
-        runCloudSync(
-          () => upsertRemoteTransactions(cloudSession.userId, [tx]),
-          'Failed to save transaction'
-        );
-      }
-      addToast(isNew ? 'Transaction added' : 'Transaction updated', tx.category);
-    },
-    [transactions, cloudSession, runCloudSync, addToast]
-  );
-
-  const handleRestoreTransaction = useCallback(
-    (tx: Transaction) => {
-      setTransactions((prev) =>
-        prev.some((t) => t.id === tx.id) ? prev : [...prev, tx]
-      );
-      if (cloudSession) {
-        runCloudSync(
-          () => upsertRemoteTransactions(cloudSession.userId, [tx]),
-          'Failed to restore transaction'
-        );
-      }
-    },
-    [cloudSession, runCloudSync]
-  );
-
-  const handleDeleteTransaction = useCallback(
-    (txId: string) => {
-      const target = transactions.find((t) => t.id === txId);
-      setTransactions((prev) => prev.filter((t) => t.id !== txId));
-      if (cloudSession) {
-        runCloudSync(
-          () => deleteRemoteTransaction(cloudSession.userId, txId),
-          'Failed to delete transaction'
-        );
-      }
-      addToast(
-        'Transaction deleted',
-        target?.description || target?.category,
-        'info',
-        target
-          ? {
-              actionLabel: 'Undo',
-              onAction: () => handleRestoreTransaction(target),
-            }
-          : undefined
-      );
-    },
-    [transactions, cloudSession, runCloudSync, addToast, handleRestoreTransaction]
-  );
-
   // Investments actions
   const handleAddInvestment = useCallback(
-    (name: string, kind: InvestmentKind, amount: number, date?: string) => {
+    (
+      name: string,
+      kind: InvestmentKind,
+      amount: number,
+      date?: string,
+      extra?: Partial<Pick<InvestmentHolding, 'nextDueDate' | 'frequency' | 'currentValue'>>
+    ) => {
       const newItem: InvestmentHolding = {
         id: generateId(kind),
         name,
@@ -472,6 +389,7 @@ export function App({ cloudSession }: AppProps = {}) {
         amount,
         createdAt: new Date().toISOString(),
         date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined,
+        ...extra,
       };
       const next = [...investments, newItem];
       setInvestments(next);
@@ -482,9 +400,14 @@ export function App({ cloudSession }: AppProps = {}) {
   );
 
   const handleUpdateInvestment = useCallback(
-    (id: string, name: string, amount: number) => {
+    (
+      id: string,
+      name: string,
+      amount: number,
+      extra?: Partial<Pick<InvestmentHolding, 'nextDueDate' | 'frequency' | 'currentValue'>>
+    ) => {
       const next = investments.map((item) =>
-        item.id === id ? { ...item, name, amount } : item
+        item.id === id ? { ...item, name, amount, ...extra } : item
       );
       setInvestments(next);
       saveExtraToCloud(settings, next, categories);
@@ -505,13 +428,14 @@ export function App({ cloudSession }: AppProps = {}) {
   );
 
   const handleAddContribution = useCallback(
-    (holdingId: string, amount: number, date: string) => {
+    (holdingId: string, amount: number, date: string, note?: string) => {
       const target = investments.find((i) => i.id === holdingId);
       if (!target || !Number.isFinite(amount) || amount <= 0) return;
       const contribution: InvestmentContribution = {
         id: generateId('contrib'),
         date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10),
         amount,
+        ...(note ? { note } : {}),
       };
       const next = investments.map((item) =>
         item.id === holdingId
@@ -530,7 +454,7 @@ export function App({ cloudSession }: AppProps = {}) {
   );
 
   const handleUpdateContribution = useCallback(
-    (holdingId: string, contribId: string, amount: number, date: string) => {
+    (holdingId: string, contribId: string, amount: number, date: string, note?: string) => {
       const target = investments.find((i) => i.id === holdingId);
       if (!target) return;
       const old = target.contributions?.find((c) => c.id === contribId);
@@ -543,7 +467,12 @@ export function App({ cloudSession }: AppProps = {}) {
               amount: Math.max(0, item.amount + diff),
               contributions: (item.contributions ?? []).map((c) =>
                 c.id === contribId
-                  ? { ...c, amount, date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : c.date }
+                  ? {
+                      ...c,
+                      amount,
+                      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : c.date,
+                      ...(note !== undefined ? { note } : {}),
+                    }
                   : c
               ),
             }
@@ -920,6 +849,7 @@ export function App({ cloudSession }: AppProps = {}) {
               hiddenCategoryIds,
               excludeFromSpendCategoryIds,
               includeWealthInSpent: settings.includeWealthInSpent === true,
+              fixedBillCategoryIds: settings.fixedBillCategoryIds,
             },
             cloudSession.initialData.localMigratedAt ?? null
           );
@@ -959,6 +889,7 @@ export function App({ cloudSession }: AppProps = {}) {
             hiddenCategoryIds,
             excludeFromSpendCategoryIds,
             includeWealthInSpent: settings.includeWealthInSpent === true,
+            fixedBillCategoryIds: settings.fixedBillCategoryIds,
           },
           cloudSession.initialData.localMigratedAt ?? null
         );
@@ -994,108 +925,78 @@ export function App({ cloudSession }: AppProps = {}) {
   }, [cloudSession, runCloudSync, addToast]);
 
   return (
-    <div className="min-h-screen text-fg">
+    <div className="min-h-screen bg-bg text-fg">
       <ResponsiveShell
         activePage={activePage}
         onNavigate={navigate}
-        onOpenSearch={() => setSearchOpen(true)}
-        privacyMode={privacyMode}
-        onTogglePrivacy={togglePrivacy}
         cloudSession={
           cloudSession
             ? { email: cloudSession.email, onSignOut: cloudSession.onSignOut }
             : undefined
         }
       >
-        <div key={activePage} className="fx-enter">
-          {activePage === 'home' && (
-            <HomePage
-              transactions={transactions}
-              categories={categories}
-              investments={investments}
-              selectedMonth={selectedMonth}
-              availableMonths={availableMonths}
-              onChangeMonth={setSelectedMonth}
-              isDark={isDark}
-              includeWealthInSpent={settings.includeWealthInSpent === true}
-              onToggleWealthInSpent={() => {
-                handleUpdateSettings({
-                  includeWealthInSpent: !(settings.includeWealthInSpent === true),
-                });
-              }}
-              monthlyBudget={settings.monthlyBudget}
-              onNavigate={navigate}
-              onOpenMonthlyEntry={() => navigate('monthly')}
-              onOpenInvestments={() => navigate('investments')}
-            />
-          )}
+        {activePage === 'home' && (
+          <HomePage
+            transactions={transactions}
+            categories={categories}
+            investments={investments}
+            selectedMonth={selectedMonth}
+            availableMonths={availableMonths}
+            onChangeMonth={setSelectedMonth}
+            onGoToAddSpending={() => navigate('monthly')}
+          />
+        )}
 
-          {activePage === 'monthly' && (
-            <MonthlyEntryPage
-              categories={categories}
-              transactions={transactions}
-              initialMonth={selectedMonth !== 'ALL' ? selectedMonth : undefined}
-              onSaveMonth={handleSaveMonth}
-              onDirtyChange={setMonthlyDirty}
-            />
-          )}
+        {activePage === 'monthly' && (
+          <MonthlyEntryPage
+            categories={categories}
+            transactions={transactions}
+            initialMonth={selectedMonth !== 'ALL' ? selectedMonth : undefined}
+            fixedBillCategoryIds={settings.fixedBillCategoryIds}
+            onSaveMonth={handleSaveMonth}
+            onDirtyChange={setMonthlyDirty}
+          />
+        )}
 
-          {activePage === 'transactions' && (
-            <TransactionsPage
-              transactions={transactions}
-              categories={categories}
-              onSaveTransaction={handleSaveTransaction}
-              onDeleteTransaction={handleDeleteTransaction}
-              {...({
-                onRestoreTransaction: handleRestoreTransaction,
-              } as unknown as Partial<ComponentProps<typeof TransactionsPage>>)}
-            />
-          )}
+        {activePage === 'investments' && (
+          <InvestmentsPage
+            investments={investments}
+            onAddInvestment={handleAddInvestment}
+            onUpdateInvestment={handleUpdateInvestment}
+            onDeleteInvestment={handleDeleteInvestment}
+            onAddContribution={handleAddContribution}
+            onUpdateContribution={handleUpdateContribution}
+            onDeleteContribution={handleDeleteContribution}
+            onSyncToMonth={handleSyncInvestmentMonth}
+          />
+        )}
 
-          {activePage === 'investments' && (
-            <InvestmentsPage
-              investments={investments}
-              onAddInvestment={handleAddInvestment}
-              onUpdateInvestment={handleUpdateInvestment}
-              onDeleteInvestment={handleDeleteInvestment}
-              onAddContribution={handleAddContribution}
-              onUpdateContribution={handleUpdateContribution}
-              onDeleteContribution={handleDeleteContribution}
-              onSyncToMonth={handleSyncInvestmentMonth}
-            />
-          )}
-
-          {activePage === 'settings' && (
-            <SettingsPage
-              categories={categories}
-              onAddCategory={handleAddCategory}
-              onRenameCategory={handleRenameCategory}
-              onToggleHideCategory={handleToggleHideCategory}
-              onUpdateCategoryColor={handleUpdateCategoryColor}
-              onToggleCategoryExcludeFromSpend={
-                handleToggleCategoryExcludeFromSpend
-              }
-              onExportData={handleExportData}
-              onExportMonthlyCSV={handleExportMonthlyCSV}
-              onImportData={handleImportData}
-              onRequestReset={() => setResetConfirmOpen(true)}
-              onLoadDemoData={() => setDemoConfirmOpen(true)}
-              onNotifyError={(title, desc) => addToast(title, desc, 'error')}
-              {...({
-                settings,
-                onUpdateSettings: handleUpdateSettings,
-                cloudEmail: cloudSession?.email,
-                onSignOut: cloudSession?.onSignOut,
-                onExportInvestmentsJSON: handleExportInvestmentsJSON,
-                onExportInvestmentsCSV: handleExportInvestmentsCSV,
-                onReorderCategory: handleReorderCategory,
-              } as unknown as Partial<ComponentProps<typeof SettingsPage>>)}
-            />
-          )}
-        </div>
+        {activePage === 'settings' && (
+          <SettingsPage
+            categories={categories}
+            onAddCategory={handleAddCategory}
+            onRenameCategory={handleRenameCategory}
+            onToggleHideCategory={handleToggleHideCategory}
+            onUpdateCategoryColor={handleUpdateCategoryColor}
+            onToggleCategoryExcludeFromSpend={handleToggleCategoryExcludeFromSpend}
+            onExportData={handleExportData}
+            onExportMonthlyCSV={handleExportMonthlyCSV}
+            onImportData={handleImportData}
+            onRequestReset={() => setResetConfirmOpen(true)}
+            onLoadDemoData={() => setDemoConfirmOpen(true)}
+            onNotifyError={(title, desc) => addToast(title, desc, 'error')}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            fixedBillCategoryIds={settings.fixedBillCategoryIds}
+            onUpdateFixedBills={handleUpdateFixedBills}
+            cloudEmail={cloudSession?.email}
+            onSignOut={cloudSession?.onSignOut}
+            onExportInvestmentsJSON={handleExportInvestmentsJSON}
+            onExportInvestmentsCSV={handleExportInvestmentsCSV}
+            onReorderCategory={handleReorderCategory}
+          />
+        )}
       </ResponsiveShell>
-
-      <ThemeLabDock />
 
       <ConfirmModal
         open={demoConfirmOpen}
@@ -1115,14 +1016,6 @@ export function App({ cloudSession }: AppProps = {}) {
         destructive
         onConfirm={handleConfirmReset}
         onCancel={() => setResetConfirmOpen(false)}
-      />
-
-      <CommandSearchModal
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        onNavigate={navigate}
-        transactions={transactions}
-        investments={investments}
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
