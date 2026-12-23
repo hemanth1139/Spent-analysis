@@ -1,64 +1,34 @@
 import type { InvestmentHolding, Transaction } from '../types';
-import { generateId } from './format';
+import { getPreviousMonthKey, getTodayISO } from './format';
 
-const DEMO_MONTHS = ['2026-10', '2026-11', '2026-12'];
-
-// [category, amount] spending totals per month (index aligns with DEMO_MONTHS)
 const DEMO_SPENDING: Array<[string, number[]]> = [
-  ['Groceries', [8200, 8600, 9100]],
-  ['Food & Dining', [5400, 6100, 5800]],
-  ['Transportation & Travel', [0, 12500, 3200]],
-  ['Online Shopping', [7800, 2400, 11500]],
-  ['Pharmacy & Healthcare', [1500, 2200, 900]],
-  ['Mobile & Internet', [999, 999, 999]],
-  ['Other Bills', [4200, 4300, 4400]],
-  ['Entertainment & Subscriptions', [1800, 2400, 1500]],
-  ['Family & Friends', [5000, 3500, 6000]],
-  ['Insurance', [0, 0, 21232]],
-  ['Investments', [15000, 0, 8000]],
-  ['Other / Uncategorized', [600, 350, 800]],
+  ['Groceries', [7600, 8100, 7900, 8400, 8800, 9100]],
+  ['Food & Dining', [4800, 5200, 5600, 5400, 6100, 5800]],
+  ['Transportation & Travel', [3200, 4100, 2900, 3800, 6500, 3400]],
+  ['Online Shopping', [4200, 3100, 6400, 5800, 2900, 7400]],
+  ['Pharmacy & Healthcare', [1100, 900, 1400, 1500, 2100, 950]],
+  ['Mobile & Internet', [999, 999, 999, 999, 999, 999]],
+  ['Other Bills', [3800, 4100, 4000, 4200, 4300, 4400]],
+  ['Entertainment & Subscriptions', [1400, 1600, 1500, 1800, 2200, 1500]],
+  ['Family & Friends', [3000, 2500, 4000, 5000, 3500, 6000]],
+  ['Other / Uncategorized', [500, 750, 400, 600, 450, 800]],
 ];
-
-// Sample ledger transactions (individual entries with descriptions)
-const DEMO_LEDGER: Array<{
-  date: string;
-  amount: number;
-  type: 'DR' | 'CR';
-  category: string;
-  description: string;
-}> = [
-  { date: '2026-10-05', amount: 640, type: 'DR', category: 'Food & Dining', description: 'Swiggy order — dinner' },
-  { date: '2026-10-12', amount: 15000, type: 'CR', category: 'Freelancing', description: 'Upwork project payout' },
-  { date: '2026-11-03', amount: 240, type: 'CR', category: 'Cashback Earned', description: 'Amazon Pay cashback' },
-  { date: '2026-11-20', amount: 3200, type: 'DR', category: 'Online Shopping', description: 'Amazon — headphones' },
-  { date: '2026-12-02', amount: 2000, type: 'CR', category: 'Pocket Money', description: 'Monthly pocket money' },
-  { date: '2026-12-15', amount: 850, type: 'DR', category: 'Pharmacy & Healthcare', description: 'Apollo Pharmacy — medicines' },
-];
-
-const DEMO_INCOME = [85000, 88000, 92000];
 
 /**
- * Builds realistic monthly-entry transactions for the last 3 months.
- * Shape matches `handleSaveMonth` output: one DR/CR record per category per month.
+ * Builds 6 months of realistic monthly-entry transactions ending in the current month.
+ * Shape matches `handleSaveMonth` output: one DR record per category per month.
  */
 export function buildDemoTransactions(): Transaction[] {
+  const currentMonth = getTodayISO().slice(0, 7);
+  const months = Array.from({ length: 6 }, (_, idx) =>
+    getPreviousMonthKey(currentMonth, 5 - idx)
+  );
   const txs: Transaction[] = [];
   const nowIso = new Date().toISOString();
 
-  DEMO_MONTHS.forEach((monthKey, mi) => {
-    const income = DEMO_INCOME[mi];
-    txs.push({
-      id: `monthly|${monthKey}|Other Income`,
-      date: `${monthKey}-01`,
-      monthKey,
-      amount: income,
-      type: 'CR',
-      category: 'Other Income',
-      createdAt: nowIso,
-    });
-
+  months.forEach((monthKey, mi) => {
     for (const [category, amounts] of DEMO_SPENDING) {
-      const amount = amounts[mi];
+      const amount = amounts[mi] ?? 0;
       if (!amount) continue;
       txs.push({
         id: `monthly|${monthKey}|${category}`,
@@ -72,68 +42,92 @@ export function buildDemoTransactions(): Transaction[] {
     }
   });
 
-  for (const [i, entry] of DEMO_LEDGER.entries()) {
-    txs.push({
-      id: `tx|demo-${i}`,
-      date: entry.date,
-      monthKey: entry.date.slice(0, 7),
-      amount: entry.amount,
-      type: entry.type,
-      category: entry.category,
-      description: entry.description,
-      entryKind: 'ledger',
-      createdAt: nowIso,
-    });
-  }
-
   return txs;
 }
 
-/** Demo investments with a couple of dated contribution histories. */
+/** Demo investments across Stocks, Mutual Funds, and LIC with 6 months of contributions. */
 export function buildDemoInvestments(): InvestmentHolding[] {
+  const currentMonth = getTodayISO().slice(0, 7);
+  const m1 = getPreviousMonthKey(currentMonth, 1);
+  const m2 = getPreviousMonthKey(currentMonth, 2);
+  const m3 = getPreviousMonthKey(currentMonth, 3);
+  const m4 = getPreviousMonthKey(currentMonth, 4);
+  const m5 = getPreviousMonthKey(currentMonth, 5);
+
   return [
     {
       id: 'demo-stock-goldbees',
       name: 'GOLDBEES',
       kind: 'stock',
-      amount: 6431.54,
-      createdAt: '2026-08-14T10:00:00.000Z',
-      date: '2026-08-14',
+      amount: 14500,
+      createdAt: `${m5}-10T10:00:00.000Z`,
+      date: `${m5}-10`,
       contributions: [
-        { id: generateId('demo-contrib'), date: '2026-10-05', amount: 2500 },
-        { id: generateId('demo-contrib'), date: '2026-11-18', amount: 2500 },
+        { id: 'demo-c-gb-1', date: `${m3}-08`, amount: 3500 },
+        { id: 'demo-c-gb-2', date: `${m1}-12`, amount: 4000 },
+        { id: 'demo-c-gb-3', date: `${currentMonth}-06`, amount: 3000 },
       ],
     },
     {
       id: 'demo-stock-icicibank',
       name: 'ICICIBANK',
       kind: 'stock',
-      amount: 3877.25,
-      createdAt: '2026-09-02T10:00:00.000Z',
-      date: '2026-09-02',
+      amount: 18500,
+      createdAt: `${m4}-14T10:00:00.000Z`,
+      date: `${m4}-14`,
       contributions: [
-        { id: generateId('demo-contrib'), date: '2026-10-22', amount: 2500 },
+        { id: 'demo-c-ic-1', date: `${m2}-18`, amount: 5000 },
+        { id: 'demo-c-ic-2', date: `${currentMonth}-10`, amount: 4500 },
+      ],
+    },
+    {
+      id: 'demo-stock-mon100',
+      name: 'MON100',
+      kind: 'stock',
+      amount: 9200,
+      createdAt: `${m2}-05T10:00:00.000Z`,
+      date: `${m2}-05`,
+      contributions: [
+        { id: 'demo-c-m100-1', date: `${m1}-20`, amount: 4200 },
       ],
     },
     {
       id: 'demo-mf-parag-parikh',
-      name: 'Parag Parikh Flexi Cap Fund - Direct Plan',
+      name: 'Parag Parikh Flexi Cap Fund',
       kind: 'mutual_fund',
-      amount: 14999.67,
-      createdAt: '2026-07-10T10:00:00.000Z',
-      date: '2026-07-10',
+      amount: 42000,
+      createdAt: `${m5}-05T10:00:00.000Z`,
+      date: `${m5}-05`,
       contributions: [
-        { id: generateId('demo-contrib'), date: '2026-09-15', amount: 5000 },
-        { id: generateId('demo-contrib'), date: '2026-11-05', amount: 5000 },
+        { id: 'demo-c-pp-1', date: `${m4}-05`, amount: 7000 },
+        { id: 'demo-c-pp-2', date: `${m3}-05`, amount: 7000 },
+        { id: 'demo-c-pp-3', date: `${m2}-05`, amount: 7000 },
+        { id: 'demo-c-pp-4', date: `${m1}-05`, amount: 7000 },
+        { id: 'demo-c-pp-5', date: `${currentMonth}-05`, amount: 7000 },
+      ],
+    },
+    {
+      id: 'demo-mf-nifty50',
+      name: 'UTI Nifty 50 Index Fund',
+      kind: 'mutual_fund',
+      amount: 24000,
+      createdAt: `${m5}-15T10:00:00.000Z`,
+      date: `${m5}-15`,
+      contributions: [
+        { id: 'demo-c-n50-1', date: `${m3}-15`, amount: 5000 },
+        { id: 'demo-c-n50-2', date: `${m1}-15`, amount: 5000 },
+        { id: 'demo-c-n50-3', date: `${currentMonth}-15`, amount: 5000 },
       ],
     },
     {
       id: 'demo-lic-policy',
-      name: 'LIC Policy',
+      name: 'LIC Jeevan Anand',
       kind: 'lic',
       amount: 21232,
-      createdAt: '2025-04-01T10:00:00.000Z',
-      date: '2025-04-01',
+      createdAt: `${m4}-01T10:00:00.000Z`,
+      date: `${m4}-01`,
+      nextDueDate: `${m4}-01`.replace(/^\d{4}/, String(Number(currentMonth.slice(0, 4)) + 1)),
+      frequency: 'annual',
     },
   ];
 }

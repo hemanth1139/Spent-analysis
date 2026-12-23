@@ -944,6 +944,7 @@ export function App({ cloudSession }: AppProps = {}) {
             availableMonths={availableMonths}
             onChangeMonth={setSelectedMonth}
             onGoToAddSpending={() => navigate('monthly')}
+            onLoadSampleData={handleLoadDemoData}
           />
         )}
 

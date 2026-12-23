@@ -104,7 +104,7 @@ export function SettingsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <header>
         <h1 className="page-title">Settings</h1>

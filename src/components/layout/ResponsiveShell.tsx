@@ -56,7 +56,7 @@ export function ResponsiveShell({
   return (
     <div className="flex min-h-screen flex-col bg-bg text-fg">
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-4 sm:px-6">
+        <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Left: Brand */}
           <button
             type="button"
@@ -146,7 +146,7 @@ export function ResponsiveShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 pb-24 sm:px-6 md:py-8 md:pb-12">
+      <main className="w-full flex-1 px-4 py-6 pb-24 sm:px-6 md:py-8 md:pb-12 lg:px-8">
         {children}
       </main>
 

@@ -13,6 +13,7 @@ import type {
   InvestmentHolding,
   Transaction,
 } from '../types';
+import { buildDemoInvestments, buildDemoTransactions } from '../utils/demoData';
 import {
   formatINR,
   formatINRShort,
@@ -30,6 +31,7 @@ export interface HomePageProps {
   availableMonths: string[];
   onChangeMonth: (month: string) => void;
   onGoToAddSpending: () => void;
+  onLoadSampleData?: () => void;
 }
 
 interface TrendDatum {
@@ -91,17 +93,40 @@ export function HomePage({
   availableMonths,
   onChangeMonth,
   onGoToAddSpending,
+  onLoadSampleData,
 }: HomePageProps) {
   const currentMonth = getTodayISO().slice(0, 7);
+  const isSamplePreview = transactions.length === 0;
+
+  const effectiveTransactions = useMemo(
+    () => (isSamplePreview ? buildDemoTransactions() : transactions),
+    [isSamplePreview, transactions]
+  );
+
+  const effectiveInvestments = useMemo(
+    () =>
+      isSamplePreview && investments.length === 0
+        ? buildDemoInvestments()
+        : investments,
+    [isSamplePreview, investments]
+  );
+
+  const activeMonth =
+    isSamplePreview && selectedMonth === 'ALL' ? currentMonth : selectedMonth;
 
   const monthOptions = useMemo(() => {
     const set = new Set<string>(availableMonths);
+    if (isSamplePreview) {
+      for (const tx of effectiveTransactions) {
+        if (/^\d{4}-\d{2}$/.test(tx.monthKey)) set.add(tx.monthKey);
+      }
+    }
     set.add(currentMonth);
-    if (selectedMonth !== 'ALL' && /^\d{4}-\d{2}$/.test(selectedMonth)) {
-      set.add(selectedMonth);
+    if (activeMonth !== 'ALL' && /^\d{4}-\d{2}$/.test(activeMonth)) {
+      set.add(activeMonth);
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [availableMonths, currentMonth, selectedMonth]);
+  }, [availableMonths, isSamplePreview, effectiveTransactions, currentMonth, activeMonth]);
 
   const excludedCategories = useMemo(
     () =>
@@ -119,7 +144,7 @@ export function HomePage({
       const matchingTxs: Transaction[] = [];
       let spent = 0;
 
-      for (const tx of transactions) {
+      for (const tx of effectiveTransactions) {
         if (tx.type !== 'DR') continue;
         if (excludedCategories.has(tx.category)) continue;
 
@@ -127,7 +152,7 @@ export function HomePage({
           byMonth.set(tx.monthKey, (byMonth.get(tx.monthKey) ?? 0) + tx.amount);
         }
 
-        if (selectedMonth === 'ALL' || tx.monthKey === selectedMonth) {
+        if (activeMonth === 'ALL' || tx.monthKey === activeMonth) {
           matchingTxs.push(tx);
           spent += tx.amount;
           catMap.set(tx.category, (catMap.get(tx.category) ?? 0) + tx.amount);
@@ -144,15 +169,15 @@ export function HomePage({
         totalSpent: spent,
         categoryTotals: sortedCats,
       };
-    }, [transactions, excludedCategories, selectedMonth]);
+    }, [effectiveTransactions, excludedCategories, activeMonth]);
 
   // Previous month spending comparison
   const spentComparisonText = useMemo(() => {
-    if (selectedMonth === 'ALL') {
+    if (activeMonth === 'ALL') {
       return 'Across all months';
     }
-    const prevMonth = getPreviousMonthKey(selectedMonth, 1);
-    const hasPrevData = transactions.some(
+    const prevMonth = getPreviousMonthKey(activeMonth, 1);
+    const hasPrevData = effectiveTransactions.some(
       (tx) =>
         tx.monthKey === prevMonth &&
         tx.type === 'DR' &&
@@ -167,14 +192,14 @@ export function HomePage({
       return 'Same as last month';
     }
     return `${formatINR(diff, { showSign: true, noDecimals: true })} vs last month`;
-  }, [selectedMonth, transactions, excludedCategories, spentByMonth, totalSpent]);
+  }, [activeMonth, effectiveTransactions, excludedCategories, spentByMonth, totalSpent]);
 
   // Total invested + monthly additions from contributions and base date without double-counting
   const { totalInvested, investedByMonth } = useMemo(() => {
     let total = 0;
     const byMonth = new Map<string, number>();
 
-    for (const inv of investments) {
+    for (const inv of effectiveInvestments) {
       total += inv.amount;
       const contribs = inv.contributions ?? [];
       let contribSum = 0;
@@ -193,14 +218,14 @@ export function HomePage({
     }
 
     return { totalInvested: total, investedByMonth: byMonth };
-  }, [investments]);
+  }, [effectiveInvestments]);
 
   const investedComparisonText = useMemo(() => {
-    if (selectedMonth === 'ALL') {
-      return `${investments.length} ${investments.length === 1 ? 'holding' : 'holdings'}`;
+    if (activeMonth === 'ALL') {
+      return `${effectiveInvestments.length} ${effectiveInvestments.length === 1 ? 'holding' : 'holdings'}`;
     }
-    const prevMonth = getPreviousMonthKey(selectedMonth, 1);
-    const thisMonthInv = investedByMonth.get(selectedMonth) ?? 0;
+    const prevMonth = getPreviousMonthKey(activeMonth, 1);
+    const thisMonthInv = investedByMonth.get(activeMonth) ?? 0;
     const prevMonthInv = investedByMonth.get(prevMonth) ?? 0;
 
     if (thisMonthInv === 0 && prevMonthInv === 0) {
@@ -218,7 +243,7 @@ export function HomePage({
         ? 'same as last month'
         : `${formatINR(diff, { showSign: true, noDecimals: true })} vs last month`;
     return `${formatINR(thisMonthInv, { showSign: true, noDecimals: true })} this month (${diffLabel})`;
-  }, [selectedMonth, investments.length, investedByMonth]);
+  }, [activeMonth, effectiveInvestments.length, investedByMonth]);
 
   // 6-month chart data ending at selectedMonth (or currentMonth when ALL)
   const sixMonthData: TrendDatum[] = useMemo(() => {
@@ -254,7 +279,7 @@ export function HomePage({
 
         <select
           aria-label="Select month"
-          value={selectedMonth}
+          value={activeMonth}
           onChange={(e) => onChangeMonth(e.target.value)}
           className="input-flat px-3 text-base"
         >
@@ -267,13 +292,39 @@ export function HomePage({
         </select>
       </div>
 
+      {isSamplePreview && (
+        <div className="card-flat flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <p className="text-sm text-fg-muted">
+            Showing 6-month sample data so you can preview the charts.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {onLoadSampleData && (
+              <button
+                type="button"
+                onClick={onLoadSampleData}
+                className="btn-secondary px-4 text-sm"
+              >
+                Save sample data
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onGoToAddSpending}
+              className="btn-primary px-4 text-sm"
+            >
+              Add spending
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Empty month state */}
       {isEmptyMonth ? (
         <div className="card-flat p-8 sm:p-10 text-center space-y-4">
           <p className="text-base text-fg-muted">
-            {selectedMonth === 'ALL'
+            {activeMonth === 'ALL'
               ? 'No spending recorded yet.'
-              : `No spending recorded for ${formatMonthLabel(selectedMonth)} yet.`}
+              : `No spending recorded for ${formatMonthLabel(activeMonth)} yet.`}
           </p>
           <button
             type="button"
