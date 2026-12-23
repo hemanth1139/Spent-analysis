@@ -76,6 +76,7 @@ export function InvestmentsPage({
   onSyncToMonth,
   onSaveHolding,
 }: InvestmentsPageProps) {
+  const [activeKind, setActiveKind] = useState<InvestmentKind>('stock');
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'new' | 'existing'>('new');
   const [editingItem, setEditingItem] = useState<InvestmentHolding | null>(null);
@@ -282,127 +283,170 @@ export function InvestmentsPage({
         </div>
       </section>
 
-      {/* Separate Holdings Lists: Stocks, Mutual Funds, LIC */}
-      {sortedInvestments.length === 0 ? (
-        <section className="card-flat p-8 text-center">
-          <p className="text-sm text-fg-muted">No investments added yet.</p>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="btn-primary mt-4 inline-flex items-center gap-2 px-4 text-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Add investment
-          </button>
-        </section>
-      ) : (
-        <div className="space-y-5">
-          {(['stock', 'mutual_fund', 'lic'] as InvestmentKind[]).map((kind) => {
-            const items = sortedInvestments.filter((h) => h.kind === kind);
-            const sectionTotal = totalsByKind[kind];
-            const sectionTitle =
-              kind === 'stock'
-                ? 'Stocks'
-                : kind === 'mutual_fund'
-                  ? 'Mutual funds'
-                  : 'LIC';
-
+      {/* 3 Type Buttons: Stocks, Mutual funds, LIC */}
+      <section className="space-y-4">
+        <div
+          role="tablist"
+          aria-label="Investment type"
+          className="inline-flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-1.5"
+        >
+          {(
+            [
+              { kind: 'stock', label: 'Stocks' },
+              { kind: 'mutual_fund', label: 'Mutual funds' },
+              { kind: 'lic', label: 'LIC' },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeKind === tab.kind;
+            const count = investments.filter((h) => h.kind === tab.kind).length;
             return (
-              <section key={kind} className="card-flat overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-semibold text-fg">
-                      {sectionTitle}
-                    </h2>
-                    <span className="tabular-nums rounded-md bg-bg px-2 py-0.5 text-xs font-medium text-fg-muted">
-                      {items.length}
-                    </span>
-                  </div>
-                  <span className="tabular-nums text-sm font-semibold text-invest">
-                    {formatINR(sectionTotal, { noDecimals: true })}
-                  </span>
-                </div>
-
-                {items.length === 0 ? (
-                  <p className="px-4 py-6 text-sm text-fg-muted sm:px-6">
-                    No {sectionTitle.toLowerCase()} added yet.
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[480px] border-collapse text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-border bg-bg/60 text-xs font-semibold text-fg-muted">
-                          <th className="px-4 py-3 sm:px-6">Name</th>
-                          <th className="px-4 py-3 text-right">This month</th>
-                          <th className="px-4 py-3 text-right">Total</th>
-                          <th className="px-4 py-3 text-right sm:px-6">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {items.map((item) => {
-                          const monthAmount = monthAddedById[item.id] ?? 0;
-                          const isOverdue =
-                            item.kind === 'lic' &&
-                            item.nextDueDate &&
-                            /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) &&
-                            item.nextDueDate < todayISO;
-
-                          return (
-                            <tr key={item.id} className="hover:bg-bg/40">
-                              <td className="px-4 py-3.5 sm:px-6">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-medium text-fg">{item.name}</span>
-                                  {item.kind === 'lic' && item.nextDueDate && (
-                                    <span
-                                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${
-                                        isOverdue
-                                          ? 'border-error/30 bg-error/10 text-error'
-                                          : 'border-border bg-bg text-fg-muted'
-                                      }`}
-                                    >
-                                      Due {formatDateDisplay(item.nextDueDate)}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="tabular-nums px-4 py-3.5 text-right text-fg">
-                                {monthAmount > 0 ? formatINR(monthAmount, { noDecimals: true }) : '—'}
-                              </td>
-                              <td className="tabular-nums px-4 py-3.5 text-right font-semibold text-fg">
-                                {formatINR(item.amount, { noDecimals: true })}
-                              </td>
-                              <td className="px-4 py-2 text-right sm:px-6">
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditModal(item)}
-                                    aria-label={`Edit ${item.name}`}
-                                    className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2.5"
-                                  >
-                                    <Edit3 className="h-4 w-4 text-fg-muted" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onDeleteInvestment(item.id)}
-                                    aria-label={`Delete ${item.name}`}
-                                    className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2.5 hover:border-error/40 hover:text-error"
-                                  >
-                                    <Trash2 className="h-4 w-4 text-fg-muted" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
+              <button
+                key={tab.kind}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveKind(tab.kind)}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-primary text-white'
+                    : 'text-fg-muted hover:bg-bg hover:text-fg'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`tabular-nums rounded-md px-1.5 py-0.5 text-xs ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-bg text-fg-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
             );
           })}
         </div>
-      )}
+
+        {(() => {
+          const items = sortedInvestments.filter((h) => h.kind === activeKind);
+          const sectionTotal = totalsByKind[activeKind];
+          const sectionTitle =
+            activeKind === 'stock'
+              ? 'Stocks'
+              : activeKind === 'mutual_fund'
+                ? 'Mutual funds'
+                : 'LIC';
+
+          return (
+            <section className="card-flat overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-fg">
+                    {sectionTitle}
+                  </h2>
+                  <span className="tabular-nums rounded-md bg-bg px-2 py-0.5 text-xs font-medium text-fg-muted">
+                    {items.length}
+                  </span>
+                </div>
+                <span className="tabular-nums text-sm font-semibold text-invest">
+                  {formatINR(sectionTotal, { noDecimals: true })}
+                </span>
+              </div>
+
+              {items.length === 0 ? (
+                <div className="p-8 text-center">
+                  <p className="text-sm text-fg-muted">
+                    No {sectionTitle.toLowerCase()} added yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormKind(activeKind);
+                      openAddModal();
+                    }}
+                    className="btn-primary mt-4 inline-flex items-center gap-2 px-4 text-sm"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add investment
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[480px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-bg/60 text-xs font-semibold text-fg-muted">
+                        <th className="px-4 py-3 sm:px-6">Name</th>
+                        <th className="px-4 py-3 text-right">This month</th>
+                        <th className="px-4 py-3 text-right">Total</th>
+                        <th className="px-4 py-3 text-right sm:px-6">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {items.map((item) => {
+                        const monthAmount = monthAddedById[item.id] ?? 0;
+                        const isOverdue =
+                          item.kind === 'lic' &&
+                          item.nextDueDate &&
+                          /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) &&
+                          item.nextDueDate < todayISO;
+
+                        return (
+                          <tr key={item.id} className="hover:bg-bg/40">
+                            <td className="px-4 py-3.5 sm:px-6">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium text-fg">
+                                  {item.name}
+                                </span>
+                                {item.kind === 'lic' && item.nextDueDate && (
+                                  <span
+                                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${
+                                      isOverdue
+                                        ? 'border-error/30 bg-error/10 text-error'
+                                        : 'border-border bg-bg text-fg-muted'
+                                    }`}
+                                  >
+                                    Due {formatDateDisplay(item.nextDueDate)}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="tabular-nums px-4 py-3.5 text-right text-fg">
+                              {monthAmount > 0
+                                ? formatINR(monthAmount, { noDecimals: true })
+                                : '—'}
+                            </td>
+                            <td className="tabular-nums px-4 py-3.5 text-right font-semibold text-fg">
+                              {formatINR(item.amount, { noDecimals: true })}
+                            </td>
+                            <td className="px-4 py-2 text-right sm:px-6">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(item)}
+                                  aria-label={`Edit ${item.name}`}
+                                  className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2.5"
+                                >
+                                  <Edit3 className="h-4 w-4 text-fg-muted" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteInvestment(item.id)}
+                                  aria-label={`Delete ${item.name}`}
+                                  className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2.5 hover:border-error/40 hover:text-error"
+                                >
+                                  <Trash2 className="h-4 w-4 text-fg-muted" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          );
+        })()}
+      </section>
 
       {/* Add / Edit Investment Modal */}
       {modalOpen && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getCategoryDirection } from '../data/defaults';
+import { getCategoryDirection, INCOME_CATEGORY } from '../data/defaults';
 import type { CategoryDef, Transaction } from '../types';
 import {
   formatINR,
@@ -29,14 +29,22 @@ export interface MonthlyEntryPageProps {
 function getSavedAmountsForMonth(
   monthKey: string,
   transactions: Transaction[]
-): Record<string, number> {
-  const sums: Record<string, number> = {};
+): { spentByCategory: Record<string, number>; received: number } {
+  const spentByCategory: Record<string, number> = {};
+  let received = 0;
+
   for (const tx of transactions) {
     if (tx.monthKey !== monthKey) continue;
     if (tx.entryKind === 'ledger') continue;
-    sums[tx.category] = (sums[tx.category] ?? 0) + tx.amount;
+    if (tx.type === 'CR') {
+      received += tx.amount;
+    } else {
+      spentByCategory[tx.category] =
+        (spentByCategory[tx.category] ?? 0) + tx.amount;
+    }
   }
-  return sums;
+
+  return { spentByCategory, received };
 }
 
 function parseNonNegative(raw: string | undefined): number {
@@ -47,13 +55,21 @@ function parseNonNegative(raw: string | undefined): number {
   return Number.isFinite(val) && val > 0 ? val : 0;
 }
 
+function sanitizeDecimalInput(raw: string): string {
+  const sanitized = raw.replace(/[^0-9.]/g, '');
+  const parts = sanitized.split('.');
+  return parts.length > 2
+    ? `${parts[0]}.${parts.slice(1).join('')}`
+    : sanitized;
+}
+
 function buildInitialInputs(
   spendingCategories: CategoryDef[],
-  savedAmounts: Record<string, number>
+  spentByCategory: Record<string, number>
 ): Record<string, string> {
   const next: Record<string, string> = {};
   for (const cat of spendingCategories) {
-    const saved = savedAmounts[cat.name] ?? 0;
+    const saved = spentByCategory[cat.name] ?? 0;
     next[cat.name] = saved > 0 ? String(saved) : '';
   }
   return next;
@@ -93,7 +109,7 @@ export function MonthlyEntryPage({
     [categories]
   );
 
-  const savedAmounts = useMemo(
+  const { spentByCategory: savedAmounts, received: savedReceived } = useMemo(
     () => getSavedAmountsForMonth(monthKey, transactions),
     [monthKey, transactions]
   );
@@ -102,42 +118,58 @@ export function MonthlyEntryPage({
     ? getPreviousMonthKey(monthKey, 1)
     : '';
 
-  const prevSavedAmounts = useMemo(
-    () =>
-      prevMonthKey ? getSavedAmountsForMonth(prevMonthKey, transactions) : {},
-    [prevMonthKey, transactions]
-  );
+  const { spentByCategory: prevSavedAmounts, received: prevSavedReceived } =
+    useMemo(
+      () =>
+        prevMonthKey
+          ? getSavedAmountsForMonth(prevMonthKey, transactions)
+          : { spentByCategory: {}, received: 0 },
+      [prevMonthKey, transactions]
+    );
 
+  const [receivedInput, setReceivedInput] = useState<string>(() =>
+    savedReceived > 0 ? String(savedReceived) : ''
+  );
   const [inputs, setInputs] = useState<Record<string, string>>(() =>
     buildInitialInputs(spendingCategories, savedAmounts)
   );
 
-  // Re-initialize inputs from savedAmounts whenever monthKey changes (or savedAmounts updates)
+  // Re-initialize inputs from savedAmounts & savedReceived whenever monthKey or saved data changes
   useEffect(() => {
+    setReceivedInput(savedReceived > 0 ? String(savedReceived) : '');
     setInputs(buildInitialInputs(spendingCategories, savedAmounts));
-  }, [monthKey, savedAmounts, spendingCategories]);
+  }, [monthKey, savedAmounts, savedReceived, spendingCategories]);
 
   const isDirty = useMemo(() => {
+    if (parseNonNegative(receivedInput) !== savedReceived) return true;
     for (const cat of spendingCategories) {
       const currentVal = parseNonNegative(inputs[cat.name]);
       const savedVal = savedAmounts[cat.name] ?? 0;
       if (currentVal !== savedVal) return true;
     }
     return false;
-  }, [spendingCategories, inputs, savedAmounts]);
+  }, [receivedInput, savedReceived, spendingCategories, inputs, savedAmounts]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
     return () => onDirtyChange?.(false);
   }, [isDirty, onDirtyChange]);
 
-  const liveTotal = useMemo(() => {
+  const liveReceived = useMemo(
+    () => parseNonNegative(receivedInput),
+    [receivedInput]
+  );
+
+  const liveSpent = useMemo(() => {
     let sum = 0;
     for (const cat of spendingCategories) {
       sum += parseNonNegative(inputs[cat.name]);
     }
     return sum;
   }, [spendingCategories, inputs]);
+
+  const liveBalance = liveReceived - liveSpent;
+  const isOverspent = liveBalance < 0;
 
   const fixedBillSet = useMemo(() => {
     if (fixedBillCategoryIds && fixedBillCategoryIds.length > 0) {
@@ -173,12 +205,7 @@ export function MonthlyEntryPage({
   };
 
   const handleAmountChange = (catName: string, raw: string) => {
-    // Allow digits and at most one decimal point
-    const sanitized = raw.replace(/[^0-9.]/g, '');
-    const parts = sanitized.split('.');
-    const clean =
-      parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : sanitized;
-    setInputs((prev) => ({ ...prev, [catName]: clean }));
+    setInputs((prev) => ({ ...prev, [catName]: sanitizeDecimalInput(raw) }));
   };
 
   const handleSave = () => {
@@ -187,6 +214,14 @@ export function MonthlyEntryPage({
       amount: number;
       type: 'DR' | 'CR';
     }> = [];
+
+    if (liveReceived > 0) {
+      entries.push({
+        category: INCOME_CATEGORY,
+        amount: liveReceived,
+        type: 'CR',
+      });
+    }
 
     for (const cat of spendingCategories) {
       const amount = parseNonNegative(inputs[cat.name]);
@@ -201,16 +236,10 @@ export function MonthlyEntryPage({
     if (savedTimerRef.current !== null) {
       window.clearTimeout(savedTimerRef.current);
     }
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    savedTimerRef.current = window.setTimeout(
-      () => {
-        setJustSaved(false);
-        savedTimerRef.current = null;
-      },
-      reducedMotion ? 1500 : 1500
-    );
+    savedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      savedTimerRef.current = null;
+    }, 1500);
   };
 
   return (
@@ -218,7 +247,7 @@ export function MonthlyEntryPage({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="page-title">Add spending</h1>
+          <h1 className="page-title">Monthly entry</h1>
           <div className="page-title-bar" />
         </div>
 
@@ -243,43 +272,97 @@ export function MonthlyEntryPage({
         </div>
       </div>
 
-      {/* Category rows */}
-      <div className="card-flat divide-y divide-border">
-        {spendingCategories.map((cat) => {
-          const lastMonthAmt = prevSavedAmounts[cat.name] ?? 0;
-          return (
-            <div
-              key={cat.id}
-              className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5"
+      {/* Money received */}
+      <section className="card-flat p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <label
+              htmlFor="monthly-received-input"
+              className="block text-base font-semibold text-fg"
             >
-              <div className="min-w-0">
-                <p className="font-semibold text-fg truncate">{cat.name}</p>
-                <p className="text-sm text-fg-muted tabular-nums">
-                  Last month: {formatINR(lastMonthAmt, { noDecimals: true })}
-                </p>
+              Money received
+            </label>
+            <p className="text-sm text-fg-muted tabular-nums">
+              Last month: {formatINR(prevSavedReceived, { noDecimals: true })}
+            </p>
+          </div>
+
+          <input
+            id="monthly-received-input"
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            value={receivedInput}
+            onChange={(e) =>
+              setReceivedInput(sanitizeDecimalInput(e.target.value))
+            }
+            className="input-flat w-40 sm:w-48 px-3 text-right tabular-nums text-base"
+          />
+        </div>
+      </section>
+
+      {/* Spending categories (compact multi-column grid) */}
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold text-fg">Spending by category</h2>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {spendingCategories.map((cat) => {
+            const lastMonthAmt = prevSavedAmounts[cat.name] ?? 0;
+            return (
+              <div
+                key={cat.id}
+                className="card-flat flex items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-fg truncate text-sm sm:text-base">
+                    {cat.name}
+                  </p>
+                  <p className="text-xs sm:text-sm text-fg-muted tabular-nums">
+                    Last month: {formatINR(lastMonthAmt, { noDecimals: true })}
+                  </p>
+                </div>
+
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={cat.name}
+                  placeholder="0"
+                  value={inputs[cat.name] ?? ''}
+                  onChange={(e) => handleAmountChange(cat.name, e.target.value)}
+                  className="input-flat w-32 shrink-0 px-3 text-right tabular-nums text-base"
+                />
               </div>
+            );
+          })}
+        </div>
+      </section>
 
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label={cat.name}
-                placeholder="0"
-                value={inputs[cat.name] ?? ''}
-                onChange={(e) => handleAmountChange(cat.name, e.target.value)}
-                className="input-flat w-36 sm:w-44 px-3 text-right tabular-nums text-base"
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Footer / Save bar */}
+      {/* Footer / Summary & Save bar */}
       <div className="card-flat p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-fg-muted">Live total</p>
-          <p className="tabular-nums text-2xl font-bold text-primary">
-            {formatINR(liveTotal, { noDecimals: true })}
-          </p>
+        <div className="flex flex-wrap items-center gap-6 sm:gap-8">
+          <div>
+            <p className="text-xs sm:text-sm text-fg-muted">Received</p>
+            <p className="tabular-nums text-xl sm:text-2xl font-bold text-[#3B6FB6]">
+              {formatINR(liveReceived, { noDecimals: true })}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs sm:text-sm text-fg-muted">Spent</p>
+            <p className="tabular-nums text-xl sm:text-2xl font-bold text-primary">
+              {formatINR(liveSpent, { noDecimals: true })}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs sm:text-sm text-fg-muted">
+              {isOverspent ? 'Overspent' : 'Balance'}
+            </p>
+            <p
+              className={`tabular-nums text-xl sm:text-2xl font-bold ${
+                isOverspent ? 'text-error' : 'text-fg'
+              }`}
+            >
+              {formatINR(Math.abs(liveBalance), { noDecimals: true })}
+            </p>
+          </div>
         </div>
 
         <button

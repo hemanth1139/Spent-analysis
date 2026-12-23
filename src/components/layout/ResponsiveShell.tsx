@@ -4,9 +4,15 @@ import {
   LogOut,
   Settings,
   TrendingUp,
-  User,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { PageId } from '../../types';
 import { AppLogo } from '../Logo';
 
@@ -19,7 +25,7 @@ interface ResponsiveShellProps {
 
 const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Home', icon: Home },
-  { id: 'monthly', label: 'Add spending', icon: CalendarPlus },
+  { id: 'monthly', label: 'Monthly entry', icon: CalendarPlus },
   { id: 'investments', label: 'Investments', icon: TrendingUp },
 ];
 
@@ -31,6 +37,36 @@ export function ResponsiveShell({
 }: ResponsiveShellProps) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  const navRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pillStyle, setPillStyle] = useState<{
+    left: number;
+    width: number;
+    visible: boolean;
+  }>({ left: 0, width: 0, visible: false });
+
+  const updatePill = useCallback(() => {
+    const activeEl = tabRefs.current[activePage];
+    if (!activeEl) {
+      setPillStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    setPillStyle({
+      left: activeEl.offsetLeft,
+      width: activeEl.offsetWidth,
+      visible: true,
+    });
+  }, [activePage]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -53,70 +89,96 @@ export function ResponsiveShell({
     };
   }, [accountMenuOpen]);
 
+  const userInitial = cloudSession?.email?.trim().charAt(0).toUpperCase() || 'R';
+
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-fg">
-      <header className="sticky top-0 z-40 border-b border-border bg-surface">
-        <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col bg-transparent text-fg">
+      {/* Floating Rounded Navbar (Fixed while scrolling) */}
+      <header className="fixed inset-x-3 top-3 z-40 mx-auto max-w-[1100px] md:inset-x-4 md:top-4">
+        <div className="flex h-14 items-center justify-between rounded-full border border-border bg-surface/85 px-3 shadow-[0_8px_24px_-8px_rgba(20,35,28,0.08)] backdrop-blur-md sm:px-4 md:h-16">
           {/* Left: Brand */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="flex min-h-[44px] shrink-0 items-center gap-2.5 text-left"
+            className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full pl-1 pr-2 text-left"
           >
             <AppLogo className="h-8 w-8 shrink-0" />
             <span className="text-lg font-bold text-fg">RupeeLog</span>
           </button>
 
-          {/* Centre: Desktop Nav (md+) */}
+          {/* Centre: Desktop Nav Pill with sliding #0F5C45 active pill (md+) */}
           <nav
-            className="hidden items-center gap-6 md:flex"
             aria-label="Main navigation"
+            className="hidden items-center md:flex"
           >
-            {NAV_ITEMS.map((item) => {
-              const isActive = activePage === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onNavigate(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex min-h-[44px] items-center border-b-2 px-1 text-sm transition-colors duration-150 motion-reduce:transition-none ${
-                    isActive
-                      ? 'border-primary font-semibold text-primary'
-                      : 'border-transparent font-medium text-fg-muted hover:text-fg'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+            <div
+              ref={navRef}
+              className="relative flex items-center gap-1 rounded-full bg-[#EDF1EE] p-1"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1 rounded-full bg-primary transition-[left,width,opacity] duration-250 ease-out motion-reduce:transition-none"
+                style={{
+                  left: pillStyle.left,
+                  width: pillStyle.width,
+                  opacity: pillStyle.visible ? 1 : 0,
+                }}
+              />
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      tabRefs.current[item.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => onNavigate(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-250 motion-reduce:transition-none ${
+                      isActive ? 'text-white' : 'text-fg-muted hover:text-fg'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" strokeWidth={2} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
-          {/* Right: Account menu */}
+          {/* Right: Circular Account Initial Button & Dropdown */}
           <div className="relative" ref={accountMenuRef}>
             <button
               type="button"
               onClick={() => setAccountMenuOpen((prev) => !prev)}
               aria-label="Account menu"
               aria-expanded={accountMenuOpen}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border bg-surface text-fg transition-colors duration-150 hover:bg-bg motion-reduce:transition-none"
+              className={`inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border text-sm font-bold transition-colors duration-150 motion-reduce:transition-none ${
+                accountMenuOpen
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-border bg-[#EDF1EE] text-fg hover:border-input-border'
+              }`}
             >
-              <User className="h-5 w-5" />
+              {userInitial}
             </button>
 
             {accountMenuOpen && (
-              <div className="card-flat absolute right-0 mt-2 w-60 overflow-hidden p-1.5">
+              <div
+                role="menu"
+                className="card-flat absolute right-0 mt-2 w-60 p-1.5 shadow-[0_12px_28px_-8px_rgba(20,35,28,0.12)]"
+              >
                 <div className="border-b border-border px-3 py-2.5">
-                  <p className="text-xs font-medium text-fg-muted">
-                    {cloudSession ? 'Signed in as' : 'Account'}
-                  </p>
+                  <p className="text-xs font-medium text-fg-muted">Account</p>
                   <p className="mt-0.5 truncate text-sm font-semibold text-fg">
-                    {cloudSession ? cloudSession.email : 'Local mode'}
+                    {cloudSession?.email ?? 'Local mode'}
                   </p>
                 </div>
 
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     setAccountMenuOpen(false);
                     onNavigate('settings');
@@ -130,6 +192,7 @@ export function ResponsiveShell({
                 {cloudSession && (
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setAccountMenuOpen(false);
                       void cloudSession.onSignOut();
@@ -146,16 +209,16 @@ export function ResponsiveShell({
         </div>
       </header>
 
-      <main className="w-full flex-1 px-4 py-6 pb-24 sm:px-6 md:py-8 md:pb-12 lg:px-8">
+      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 pt-22 pb-28 sm:px-6 md:pt-26 md:pb-12">
         {children}
       </main>
 
-      {/* Mobile Bottom Tab Bar (< md) */}
+      {/* Mobile Floating Rounded Bottom Tab Bar (< md) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-3 bottom-3 z-30 md:hidden pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-3 gap-1 rounded-full border border-border bg-surface/85 p-1.5 shadow-[0_8px_24px_-8px_rgba(20,35,28,0.12)] backdrop-blur-md">
           {NAV_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activePage === tab.id;
@@ -165,14 +228,14 @@ export function ResponsiveShell({
                 type="button"
                 onClick={() => onNavigate(tab.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-1 transition-colors duration-150 motion-reduce:transition-none ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-full px-2 transition-colors duration-250 motion-reduce:transition-none ${
                   isActive
-                    ? 'font-semibold text-primary'
+                    ? 'bg-primary font-semibold text-white'
                     : 'font-medium text-fg-muted hover:text-fg'
                 }`}
               >
-                <Icon className="h-5 w-5" strokeWidth={isActive ? 2.25 : 1.75} />
-                <span className="text-xs leading-none">{tab.label}</span>
+                <Icon className="h-4 w-4" strokeWidth={2} />
+                <span className="text-[11px] leading-none">{tab.label}</span>
               </button>
             );
           })}
