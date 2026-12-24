@@ -78,7 +78,6 @@ const CATEGORY_GROUPS: Array<{ title: string; names: string[] }> = [
       'Transportation & Travel',
       'Pharmacy & Healthcare',
       'Education & College',
-      'Other Bills',
     ],
   },
   {
@@ -87,7 +86,6 @@ const CATEGORY_GROUPS: Array<{ title: string; names: string[] }> = [
       'Food & Dining',
       'Entertainment & Subscriptions',
       'Online Shopping',
-      'Personal Care',
     ],
   },
   {

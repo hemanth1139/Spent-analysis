@@ -57,9 +57,7 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
   EXP('cat-exp-pharmacy', 'Pharmacy & Healthcare', '#a08050'),
   EXP('cat-exp-shopping', 'Online Shopping', '#6e5a2e'),
   EXP('cat-exp-investments', 'Investments', '#4f6b46'),
-  EXP('cat-exp-personal-care', 'Personal Care', '#96700f'),
   EXP('cat-exp-family', 'Family & Friends', '#e7c86a'),
-  EXP('cat-exp-bills', 'Other Bills', '#8f8574'),
   EXP('cat-exp-charges', 'Service & Account Charges', '#b59a5f'),
   EXP('cat-exp-insurance', 'LIC', '#6b5d3f'),
   EXP('cat-exp-misc', 'Miscellaneous', '#3f3a30'),
@@ -99,6 +97,8 @@ const LEGACY_DEFAULT_IDS = new Set([
   'cat-income',
   'cat-uncategorized',
   'cat-other',
+  'cat-exp-personal-care',
+  'cat-exp-bills',
 ]);
 
 const REMOVED_CATEGORY_NAMES = new Set([
@@ -106,6 +106,10 @@ const REMOVED_CATEGORY_NAMES = new Set([
   'atm / cash withdrawal',
   'atm cash withdrawal',
   'atm / cash',
+  'atm cash',
+  'other bills',
+  'personal care',
+  'transfers',
 ]);
 
 /** DR for expenses, CR for income categories (explicit direction wins, else name match). */

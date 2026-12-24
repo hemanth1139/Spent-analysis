@@ -8,7 +8,6 @@ const DEMO_SPENDING: Array<[string, number[]]> = [
   ['Online Shopping', [4200, 3100, 6400, 5800, 2900, 7400]],
   ['Pharmacy & Healthcare', [1100, 900, 1400, 1500, 2100, 950]],
   ['Mobile & Internet', [999, 999, 999, 999, 999, 999]],
-  ['Other Bills', [3800, 4100, 4000, 4200, 4300, 4400]],
   ['Entertainment & Subscriptions', [1400, 1600, 1500, 1800, 2200, 1500]],
   ['Family & Friends', [3000, 2500, 4000, 5000, 3500, 6000]],
   ['Miscellaneous', [500, 750, 400, 600, 450, 800]],
